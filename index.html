@@ -17,14 +17,28 @@ header small{color:var(--soft)}
 header .sp{flex:1}
 main{flex:1;display:flex;min-height:0;position:relative}
 aside{width:320px;max-width:42vw;overflow:auto;background:var(--panel);border-right:1px solid var(--rule);padding:12px 14px 20px;flex:none}
+#meds th,#meds td{font-size:.76rem}
+#meds tr.grp td{font-weight:700;color:var(--soft);padding-top:8px}
 #map{flex:1;min-width:0;background:#cfd8d3}
 h2{font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;color:var(--accent);margin:18px 0 8px;font-weight:700}
 h2:first-child{margin-top:2px}
-.lyr{border:1px solid var(--rule);border-radius:6px;padding:8px 10px;margin-bottom:8px;background:var(--bg)}
-.lyr label{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}
-.lyr .sw{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid rgba(0,0,0,.3)}
-.lyr .meta{color:var(--soft);font-size:.78rem;margin:2px 0 0 22px}
-.lyr input[type=range]{width:100%;margin:6px 0 0;accent-color:var(--river)}
+.lyr{border:1px solid var(--rule);border-radius:8px;margin-bottom:6px;background:var(--bg);padding:6px 8px}
+.lyr.off{opacity:.55}
+.lyr .top{display:flex;align-items:center;gap:8px}
+.lyr label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-weight:600;font-size:.84rem;line-height:1.25;cursor:pointer}
+.lyr svg{flex:none}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;flex:none}
+.ib[aria-expanded=true]{background:var(--river);color:#fff;border-color:var(--river)}
+.adj{margin-top:6px;border-top:1px solid var(--rule);padding-top:6px}
+.sl{display:grid;grid-template-columns:86px 1fr 38px;gap:6px;align-items:center;font-size:.76rem;color:var(--soft)}
+.sl input{width:100%;margin:0;accent-color:var(--river)}
+.sl output{text-align:right;font-variant-numeric:tabular-nums}
+.all{border:1px solid var(--river);border-radius:8px;padding:8px;margin-bottom:8px}
+.all .row{margin-top:6px}
+.all button{font-size:.8rem;padding:4px 8px}
+button svg{vertical-align:-3px;margin-right:4px}
+.ib svg{margin:0}
+.mbox{width:362px!important}
 .leg{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:.82rem;margin-top:6px}
 .leg i{width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.3);display:block}
 select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 8px}
@@ -50,6 +64,7 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
 .meas{background:#17231f;color:#fff;border:0;font-weight:600;white-space:nowrap}
 .mbox{background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:8px;box-shadow:var(--shadow);width:290px;max-width:calc(100vw - 80px)}
 .mbox .row button{padding:5px 9px;font-size:.82rem}
+.nonames .bt{display:none!important}
 .measuring,.measuring .leaflet-interactive{cursor:crosshair!important}
 .measuring path.leaflet-interactive{pointer-events:none!important}
 .mbox output{display:block;margin-top:6px;font-size:.82rem;white-space:pre-line;font-variant-numeric:tabular-nums}
@@ -79,20 +94,29 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
     </select>
 
     <h2>Camadas</h2>
+    <div class="all">
+      <div class="sl"><span>Todos</span><input type="range" id="allfill" min="0" max="100" value="100" aria-label="Preenchimento de todos os polígonos"><output id="allout">100%</output></div>
+      <div class="row"><button id="outline">Só contornos</button><button id="restore">Restaurar</button><button id="names" class="on">Nomes dos bairros</button></div>
+    </div>
     <div id="layers"></div>
 
     <h2>Ferramentas</h2>
     <div class="row">
-      <button id="fit">Ver a cidade toda</button>
+      <button id="fit">⌂ Ver a cidade toda</button>
     </div>
     <div class="note">Medição (distância, área e coordenada de ponto): barra no canto superior direito do mapa.</div>
 
     <h2>Ir para o bairro</h2>
     <select id="goto" aria-label="Ir para o bairro"><option value="">Escolha um bairro…</option></select>
 
+    <h2>Área e perímetro</h2>
+    <div class="row"><button id="csv">Baixar CSV</button></div>
+    <table id="meds"><thead><tr><th>Feição</th><th class="n">Área (ha)</th><th class="n">Perím. (km)</th></tr></thead><tbody></tbody></table>
+    <div class="note">Clique numa linha para ver no mapa. Calculado da geometria exibida, em SIRGAS 2000 / UTM 19S. Nos rios, o valor é o comprimento. Referência, não substitui levantamento.</div>
+
     <h2>Resumo por bairro</h2>
     <table id="sum"><thead><tr><th>Bairro</th><th class="n">Área (ha)</th><th class="n">%</th></tr></thead><tbody></tbody></table>
-    <div class="note">Clique numa linha para aproximar. Áreas calculadas em SIRGAS 2000 / UTM 19S (EPSG:31979).</div>
+    <div class="note">Percentual sobre a soma dos bairros.</div>
 
     <h2>Fontes</h2>
     <div class="note">IBGE: Malha de Setores Censitários 2022 (setores urbanos, bairros e área urbana da sede) e Áreas Urbanizadas do Brasil 2019. Os limites do IBGE <b>não são o perímetro urbano legal</b> do município. Perímetro, terra indígena e rios: KML entregues pela Prefeitura; memorial: INCRA/AM, 23/05/1984 (datum presumido). A lei do perímetro ainda precisa ser confirmada. <b>Limites não conferidos em campo; não usar para locação, titulação ou registro.</b> Imagens de fundo: Esri, Google, OpenStreetMap, CARTO.</div>
@@ -131,56 +155,121 @@ var nomes = D.bairros.features.map(function(f){return f.properties.NM_BAIRRO}).s
 var cor = {}; nomes.forEach(function(n,i){cor[n]=cores[i%cores.length]});
 
 var defs = [
- {id:"bairros",  nome:"Bairros (IBGE 2022)", on:true,  op:.35, sw:"linear-gradient(135deg,#e6194b,#4363d8,#3cb44b)", fc:D.bairros,
+ {id:"bairros",  nome:"Bairros (IBGE 2022)", on:true,  op:.15, sw:"linear-gradient(135deg,#e6194b,#4363d8,#3cb44b)", fc:D.bairros,
   style:function(f){return {color:"#fff",weight:1.5,fillColor:cor[f.properties.NM_BAIRRO],fillOpacity:1}},
-  pop:function(p){return popup("Bairro "+p.NM_BAIRRO,[["Área",fmt(p.area_ha_calc)+" ha"]])},
+  pop:function(p){return popup("Bairro "+p.NM_BAIRRO,[])},
   label:function(p){return p.NM_BAIRRO}},
  {id:"setores",  nome:"Setores urbanos (IBGE 2022)", on:false, op:.6, sw:"transparent", fc:D.setores,
   style:function(){return {color:"#ffd23f",weight:1.2,fillColor:"#ffd23f",fillOpacity:.08}},
-  pop:function(p){return popup("Setor "+p.CD_SETOR,[["Situação",p.SITUACAO],["Bairro",p.NM_BAIRRO],["Face de quadra/ocupação",p.NM_FCU],["Área",fmt(p.area_ha_calc)+" ha"]])}},
+  pop:function(p){return popup("Setor "+p.CD_SETOR,[["Situação",p.SITUACAO],["Bairro",p.NM_BAIRRO],["Face de quadra/ocupação",p.NM_FCU]])}},
  {id:"urbanizadas", nome:"Áreas urbanizadas (IBGE 2019)", on:false, op:.55, sw:"#c2410c", fc:D.urbanizadas,
   style:function(f){var d=f.properties.Densidade==="Densa";return {color:d?"#7c2d12":"#c2410c",weight:1,fillColor:d?"#b91c1c":"#fb923c",fillOpacity:1}},
-  pop:function(p){return popup("Área urbanizada 2019",[["Densidade",p.Densidade],["Tipo",p.Tipo],["Comparação com 2015",p.Comparacao],["Área",fmt(p.area_ha_calc)+" ha"]])},
+  pop:function(p){return popup("Área urbanizada 2019",[["Densidade",p.Densidade],["Tipo",p.Tipo],["Comparação com 2015",p.Comparacao]])},
   legend:[["#b91c1c","Densa"],["#fb923c","Pouco densa"]]},
  {id:"area", nome:"Área urbana da sede (IBGE 2022)", on:true, op:1, sw:"transparent", fc:D.area,
   style:function(){return {color:"#00e5ff",weight:3,fill:false,dashArray:"8 5"}},
-  pop:function(p){return popup("Área urbana da sede",[["Fonte",p.fonte],["Área",fmt(p.area_ha_calc/100)+" km²"]])}},
+  pop:function(p){return popup("Área urbana da sede",[["Fonte",p.fonte]])}},
  {id:"perimetro", nome:"Perímetro urbano (Prefeitura)", on:true, op:1, sw:"#1e6bff", fc:P.perimetro,
   style:function(){return {color:"#1e6bff",weight:3,fill:false}},
-  pop:function(p){return popup(p.nome,[["Área",fmt(p.area_ha)+" ha"],["Obs.",p.obs]])}},
+  pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
  {id:"memorial", nome:"Memorial INCRA 1984 (SAD69 presumido)", on:true, op:1, sw:"#00e05a", fc:P.memorial,
   style:function(){return {color:"#00e05a",weight:2.5,fill:false,dashArray:"10 5"}},
-  pop:function(p){return popup(p.nome,[["Área",fmt(p.area_ha)+" ha"],["Obs.",p.obs]])}},
+  pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
  {id:"ti", nome:"Terra Indígena Tikuna de Santo Antônio", on:true, op:1, sw:"#ff2d2d", fc:P.ti,
   style:function(){return {color:"#ff2d2d",weight:3,fill:false}},
-  pop:function(p){return popup(p.nome,[["Área",fmt(p.area_ha)+" ha"],["Obs.",p.obs]])}},
+  pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
  {id:"rios", nome:"Rios (KML da Prefeitura)", on:true, op:1, sw:"linear-gradient(135deg,#ffdd00 50%,#ff66ff 50%)", fc:P.rios,
   style:function(f){return {color:f.properties.cor,weight:3,fill:false}},
-  pop:function(p){return popup(p.nome,[["Extensão",fmt(p.km)+" km"],["Obs.",p.obs]])}}
+  pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}}
 ];
 
+// área e perímetro (ou comprimento) de uma geometria, no plano UTM
+function medir(g,id){
+  var m={area:0,per:0,linha:id==="rios"};
+  function ll(c){return L.latLng(c[1],c[0])}
+  function comp(r,fecha){var s=0,n=r.length;for(var i=1;i<n;i++)s+=seg(ll(r[i-1]),ll(r[i])).d;if(fecha&&n>2)s+=seg(ll(r[n-1]),ll(r[0])).d;return s}
+  function poly(rings){rings.forEach(function(r,i){m.area+=(i?-1:1)*area(r.map(ll));m.per+=comp(r,true)})}
+  var c=g.coordinates;
+  if(g.type==="Polygon")poly(c);
+  else if(g.type==="MultiPolygon")c.forEach(poly);
+  else (g.type==="LineString"?[c]:c).forEach(function(r){
+    if(m.linha)m.per+=comp(r,false);else poly([r]);   // linha fechada = limite
+  });
+  return m;
+}
+function medHtml(m){
+  return '<dl>'+(m.linha?'<dt>Comprimento</dt><dd>'+len(m.per)+'</dd>'
+   :'<dt>Área</dt><dd>'+num(m.area/1e4,2)+' ha ('+num(m.area/1e6,3)+' km²)</dd><dt>Perímetro</dt><dd>'+len(m.per)+'</dd>')+'</dl>';
+}
 var holder = document.getElementById("layers");
 var sets = {};
+function svg(p,sz){return '<svg width="'+(sz||18)+'" height="'+(sz||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';}
+var POLY='M4 8 11 3l9 5-3 12-11-2z';
+var ICON={
+  bairros:['#a23bb4','<path d="'+POLY+'" fill="#a23bb4" fill-opacity=".35"/><path d="M11 3v9l9-4M11 12l-5 6"/>'],
+  setores:['#c99700','<path d="M4 4h16v16H4zM12 4v16M4 12h16"/>'],
+  urbanizadas:['#c2410c','<path d="M3 21V10l6-4v15M9 21V4h8v17M17 11h4v10M2 21h20"/>'],
+  area:['#0097b2','<path d="'+POLY+'" stroke-dasharray="3 3"/>'],
+  perimetro:['#1e6bff','<path d="'+POLY+'"/><circle cx="11" cy="3" r="1.6"/><circle cx="20" cy="8" r="1.6"/><circle cx="4" cy="8" r="1.6"/>'],
+  memorial:['#00a343','<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/>'],
+  ti:['#ff2d2d','<path d="M12 3 5 13h4l-4 5h14l-4-5h4zM12 18v3"/>'],
+  rios:['#d14fd1','<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/>']
+};
+var gfill=1;
+function paint(o){
+  var d=o.def;
+  o.gj.eachLayer(function(l){
+    var st=d.style(l.feature), v=d.id==="rios"?0:Math.min(1,o.fill*gfill);
+    l.setStyle({opacity:o.line,fill:v>0,fillColor:st.fillColor||st.color,fillOpacity:v});
+  });
+}
+function paintAll(){for(var k in sets)paint(sets[k]);}
+function slider(txt,val,aria,cb){
+  var r=document.createElement("div");r.className="sl";
+  r.innerHTML='<span>'+txt+'</span><input type="range" min="0" max="100" value="'+val+'" aria-label="'+esc(aria)+'"><output>'+val+'%</output>';
+  var i=r.querySelector("input"),out=r.querySelector("output");
+  i.addEventListener("input",function(){out.textContent=i.value+"%";cb(i.value/100)});
+  r.set=function(v){i.value=Math.round(v*100);out.textContent=i.value+"%"};
+  return r;
+}
 defs.forEach(function(d){
   var grp = L.layerGroup();
   var gj = L.geoJSON(d.fc,{style:d.style,onEachFeature:function(f,l){
-    l.bindPopup(d.pop(f.properties));
+    l.bindPopup(d.pop(f.properties)+medHtml(medir(f.geometry,d.id)),{minWidth:240});
     if(d.label){l.bindTooltip(d.label(f.properties),{permanent:true,direction:"center",className:"bt",opacity:1});}
   }});
   grp.addLayer(gj);
-  sets[d.id]={grp:grp,gj:gj,def:d};
-  function setOp(v){gj.eachLayer(function(l){var s=d.style(l.feature);l.setStyle({opacity:Math.min(1,v*1.6),fillOpacity:(s.fill===false?0:(s.fillOpacity||0)*v)})});}
-  setOp(d.op);
-  var el = document.createElement("div"); el.className="lyr";
-  var sw = d.sw==="transparent"?"background:transparent;border:2px dashed #00b8cc":"background:"+d.sw;
-  el.innerHTML = '<label><input type="checkbox" '+(d.on?"checked":"")+'><span class="sw" style="'+sw+'"></span>'+esc(d.nome)+'</label>'
-   +'<div class="meta">'+d.fc.features.length+' feição(ões)</div>'
-   +'<input type="range" min="0" max="100" value="'+Math.round(d.op*100)+'" aria-label="Opacidade '+esc(d.nome)+'">'
+  // opacidade inicial de preenchimento e contorno
+  var fill0={bairros:.15,setores:.08,urbanizadas:.55}[d.id]||0;
+  var o=sets[d.id]={grp:grp,gj:gj,def:d,fill:fill0,line:1,fill0:fill0};
+  var el=document.createElement("div"); el.className="lyr"+(d.on?"":" off");
+  el.innerHTML='<div class="top"><label><input type="checkbox" '+(d.on?"checked":"")+'><span style="color:'+ICON[d.id][0]+';display:flex">'+svg(ICON[d.id][1],22)+'</span><span>'+esc(d.nome)+'</span></label>'
+   +'<button class="ib" data-a="zoom" title="Aproximar camada" aria-label="Aproximar '+esc(d.nome)+'">'+svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',16)+'</button>'
+   +'<button class="ib" data-a="adj" title="Transparência" aria-expanded="false" aria-label="Transparência de '+esc(d.nome)+'">'+svg('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',16)+'</button></div>'
+   +'<div class="adj" hidden></div>'
    +(d.legend?'<div class="leg">'+d.legend.map(function(x){return '<i style="background:'+x[0]+'"></i><span>'+x[1]+'</span>'}).join("")+'</div>':"");
-  el.querySelector('input[type=checkbox]').addEventListener("change",function(e){if(e.target.checked){grp.addTo(map);}else{map.removeLayer(grp);} order();});
-  el.querySelector('input[type=range]').addEventListener("input",function(e){setOp(e.target.value/100)});
+  var adj=el.querySelector(".adj");
+  if(d.id!=="rios"){o.sf=slider("Preenchimento",Math.round(fill0*100),"Preenchimento de "+d.nome,function(v){o.fill=v;paint(o)});adj.appendChild(o.sf);}
+  o.sl=slider(d.id==="rios"?"Linha":"Contorno",100,"Contorno de "+d.nome,function(v){o.line=v;paint(o)});adj.appendChild(o.sl);
+  var cb=el.querySelector('input[type=checkbox]');
+  cb.addEventListener("change",function(){if(cb.checked){grp.addTo(map);}else{map.removeLayer(grp);} el.classList.toggle("off",!cb.checked); order();});
+  o.show=function(){if(!cb.checked){cb.checked=true;cb.dispatchEvent(new Event("change"));}};
+  el.querySelector('[data-a=zoom]').addEventListener("click",function(){o.show();map.fitBounds(gj.getBounds().pad(.08))});
+  var ab=el.querySelector('[data-a=adj]');
+  ab.addEventListener("click",function(){adj.hidden=!adj.hidden;ab.setAttribute("aria-expanded",String(!adj.hidden))});
+  paint(o);
   holder.appendChild(el);
 });
+var allf=document.getElementById("allfill"), allo=document.getElementById("allout");
+function setAll(v){gfill=v;allf.value=Math.round(v*100);allo.textContent=allf.value+"%";paintAll();}
+allf.addEventListener("input",function(){setAll(allf.value/100)});
+document.getElementById("outline").addEventListener("click",function(){setAll(0)});
+document.getElementById("restore").addEventListener("click",function(){
+  for(var k in sets){var o=sets[k];o.fill=o.fill0;o.line=1;if(o.sf)o.sf.set(o.fill0);o.sl.set(1);}
+  setAll(1);
+});
+var nb=document.getElementById("names");
+nb.addEventListener("click",function(){var on=nb.classList.toggle("on");document.getElementById("map").classList.toggle("nonames",!on)});
 function order(){["bairros","urbanizadas","setores","area","memorial","perimetro","ti","rios"].forEach(function(id){var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
 defs.forEach(function(d){if(d.on)sets[d.id].grp.addTo(map)}); order();
 
@@ -203,9 +292,29 @@ D.bairros.features.slice().sort(function(a,b){return b.properties.area_ha_calc-a
 nomes.forEach(function(n){var o=document.createElement("option");o.value=n;o.textContent=n;sel.appendChild(o)});
 sel.addEventListener("change",function(){if(sel.value)zoomTo(sel.value)});
 function zoomTo(n){
-  sets.bairros.grp.addTo(map); order();
+  sets.bairros.show();
   sets.bairros.gj.eachLayer(function(l){if(l.feature.properties.NM_BAIRRO===n){map.fitBounds(l.getBounds().pad(.15));l.openPopup()}});
 }
+
+// tabela de todas as feições
+var mt=document.querySelector("#meds tbody"), linhas=[["Camada","Feição","Área (ha)","Perímetro ou comprimento (m)"]];
+defs.forEach(function(d){
+  var h=document.createElement("tr");h.className="grp";h.innerHTML='<td colspan="3">'+esc(d.nome)+'</td>';mt.appendChild(h);
+  var i=0;
+  sets[d.id].gj.eachLayer(function(l){
+    var p=l.feature.properties, m=medir(l.feature.geometry,d.id); i++;
+    var nome=p.NM_BAIRRO&&d.id==="bairros"?p.NM_BAIRRO:d.id==="setores"?"Setor …"+String(p.CD_SETOR).slice(-4):d.id==="urbanizadas"?p.Densidade+" "+i:d.id==="area"?"Sede":p.nome||d.nome;
+    var tr=document.createElement("tr");tr.className="click";
+    tr.innerHTML='<td>'+esc(nome)+'</td><td class="n">'+(m.linha?"—":num(m.area/1e4,2))+'</td><td class="n">'+num(m.per/1000,3)+'</td>';
+    tr.addEventListener("click",function(){if(mode)setMode(null);sets[d.id].show();map.fitBounds(l.getBounds().pad(.15),{animate:false});l.openPopup()});
+    mt.appendChild(tr);
+    linhas.push([d.nome,d.id==="setores"?String(p.CD_SETOR):nome,m.linha?"":(m.area/1e4).toFixed(4).replace(".",","),m.per.toFixed(2).replace(".",",")]);
+  });
+});
+document.getElementById("csv").addEventListener("click",function(){
+  var t=linhas.map(function(r){return r.map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(";")}).join("\r\n");
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+t],{type:"text/csv"}));a.download="bc_areas_perimetros.csv";a.click();
+});
 
 // coordenadas
 var co=document.getElementById("coords");
@@ -231,7 +340,7 @@ var mode=null, pts=[], g=L.layerGroup().addTo(map), out, btns={};
 var HELP={dist:"Clique nos pontos do mapa.",area:"Clique nos vértices (mínimo 3).",ponto:"Clique no ponto desejado."};
 var Bar=L.Control.extend({options:{position:"topright"},onAdd:function(){
   var d=L.DomUtil.create("div","mbox");
-  d.innerHTML='<div class="row"><button data-m="dist">Distância</button><button data-m="area">Área</button><button data-m="ponto">Ponto</button><button data-a="undo" title="Desfazer o último ponto">Desfazer</button><button data-a="clear">Limpar</button></div><output>Escolha uma ferramenta de medição.</output>';
+  d.innerHTML='<div class="row"><button data-m="dist">'+svg('<path d="M3 17 17 3l4 4L7 21zM7 13l2 2M11 9l2 2M15 5l2 2"/>',15)+'Distância</button><button data-m="area">'+svg('<path d="M4 8 11 3l9 5-3 12-11-2z" fill="currentColor" fill-opacity=".3"/>',15)+'Área</button><button data-m="ponto">'+svg('<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',15)+'Ponto</button><button data-a="undo" title="Desfazer o último ponto" aria-label="Desfazer">'+svg('<path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10"/>',15)+'</button><button data-a="clear" title="Limpar medição" aria-label="Limpar">'+svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',15)+'</button></div><output>Escolha uma ferramenta de medição.</output>';
   out=d.querySelector("output");
   d.querySelectorAll("button").forEach(function(b){
     if(b.dataset.m)btns[b.dataset.m]=b;

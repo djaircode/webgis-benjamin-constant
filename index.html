@@ -170,6 +170,9 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
       <h2>Prédios e equipamentos públicos</h2>
       <div class="note"><a href="dados_publicos/predios_publicos.kml" download>KML</a> · <a href="dados_publicos/predios_publicos.geojson" download>GeoJSON</a> · <a href="dados_publicos/predios_publicos.csv" download>CSV com bairro e coordenadas</a><br>
       Levantamento em Google Earth, 78 pontos; não conferido em campo. A esfera é presumida pelo nome e não indica domínio do imóvel.</div>
+      <h2>Camadas oficiais (consulta em 07/12/2026)</h2>
+      <div class="note">Baixar GeoJSON: <a href="dados_publicos/oficial_car.geojson" download>CAR</a> · <a href="dados_publicos/oficial_sgb_risco.geojson" download>risco SGB</a> · <a href="dados_publicos/oficial_ana_massa.geojson" download>massas d'água</a> · <a href="dados_publicos/oficial_ana_estacoes.geojson" download>estações</a> · <a href="dados_publicos/oficial_ana_outorgas.geojson" download>usos de água</a> · <a href="dados_publicos/oficial_spu_marginal.geojson" download>terrenos marginais</a> · <a href="dados_publicos/oficial_spu_lmeo.geojson" download>LMEO</a> · <a href="dados_publicos/oficial_spu_ilhas.geojson" download>ilhas</a> · <a href="dados_publicos/oficial_spu_imoveis.geojson" download>imóveis SPU</a> · <a href="dados_publicos/oficial_ti_oficial.geojson" download>terras indígenas</a> · <a href="dados_publicos/oficial_prodes.geojson" download>PRODES</a> · <a href="dados_publicos/oficial_deter.geojson" download>DETER</a><br>
+      Fontes: SICAR (Serviço Florestal Brasileiro), SNIRH/ANA, Serviço Geológico do Brasil, SPU via INDE, TerraBrasilis/INPE (terras indígenas da FUNAI). Recorte pelo município, com geometria simplificada para a tela. <b>O CAR é autodeclaratório e não prova posse nem propriedade.</b> Os setores de risco são de vistoria de 2016. Não obtidos: parcelas SIGEF/SNCI (INCRA) e processos minerários (ANM).</div>
       <h2>Medição no mapa</h2>
       <div class="note">Barra no canto superior direito: distância, área e coordenada de ponto (E/N em UTM 19S). Esc sai da ferramenta.</div>
     <h2>Fontes</h2>
@@ -186,6 +189,7 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
 <script src="data/lei.js"></script>
 <script src="data/censo.js"></script>
 <script src="data/predios.js"></script>
+<script src="data/oficiais.js"></script>
 <script>
 (function(){
 "use strict";
@@ -301,6 +305,57 @@ var defs = [
   pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}}
 ];
 
+// camadas oficiais (CAR, ANA, SGB, SPU, INPE); gerar_oficiais.py
+var OF=window.OFICIAIS||{};
+var CAR_ST={AT:["Ativo","#22c55e"],PE:["Pendente","#f59e0b"],SU:["Suspenso","#a855f7"],CA:["Cancelado","#ef4444"]};
+function dataBR(s){return s?String(s).slice(0,10).split("-").reverse().join("/"):"—";}
+function oficial(id,nome,cor,o){
+  if(!OF[id]||!OF[id].features.length)return;
+  var d={id:id,nome:nome,on:false,op:1,sw:cor,fc:OF[id],semTabela:true,fill0:0,
+    style:function(){return {color:cor,weight:2,fillColor:cor}}};
+  for(var k in o)d[k]=o[k];
+  if(d.ponto){d.semMedida=true;d.ptl=function(f,ll){return L.circleMarker(ll,{radius:6,color:"#fff",weight:1.8,fillColor:cor,fillOpacity:1})};}
+  defs.push(d);
+}
+oficial("car","Imóveis rurais declarados no CAR","#22c55e",{fill0:.06,
+  style:function(f){var c=(CAR_ST[f.properties.status_imovel]||["","#22c55e"])[1];return {color:c,weight:1.6,fillColor:c}},
+  legend:[["#22c55e","Ativo"],["#f59e0b","Pendente"],["#a855f7","Suspenso"],["#ef4444","Cancelado"]],
+  pop:function(p){return popup(p.tipo_imovel==="AST"?"CAR · assentamento":p.tipo_imovel==="PCT"?"CAR · povos e comunidades":"CAR · imóvel rural",
+    [["Recibo",p.cod_imovel],["Situação",(CAR_ST[p.status_imovel]||[p.status_imovel])[0]],["Análise",p.condicao],["Área declarada",num(p.area,2)+" ha"],
+     ["Módulos fiscais",num(p.m_fiscal,2)],["Inscrito em",dataBR(p.dat_criacao)],["Natureza","Autodeclaração; não prova posse nem propriedade"]])}});
+oficial("sgb_risco","Setores de risco alto (SGB, 2016)","#ff1744",{on:true,fill0:.45,
+  style:function(){return {color:"#ff1744",weight:2.5,fillColor:"#ff1744"}},
+  pop:function(p){return popup("Risco "+p.grau_risco+" · "+p.local,[["Processo",[p.tipolo_e1||p.tipolo_g1,p.tipolo_e2||p.tipolo_g2].filter(Boolean).join("; ")],
+    ["Vulnerabilidade",p.grau_vulne],["Domicílios (estimativa)",p.num_domi],["Pessoas (estimativa)",p.num_pess],["Vistoria",dataBR(p.data_setor)],
+    ["Descrição (texto cortado na origem)",p.descricao],["Sugestão do SGB (idem)",p.sug_interv],["Setor",p.num_setor]])}});
+oficial("ana_massa","Massas d'água (ANA)","#38bdf8",{fill0:.5,
+  pop:function(p){return popup("Massa d'água",[["Nome",String(p.NOORIGINAL||"").trim()||"sem nome"]])}});
+oficial("ana_estacoes","Estações hidrometeorológicas (ANA)","#0ea5e9",{ponto:true,
+  tip:function(p){return p.EST_NM+" · "+p.EST_TP},
+  pop:function(p){return popup("Estação "+p.EST_NM,[["Tipo",p.EST_TP],["Operadora",p.ORG_SG_OPERADOR],["Operando",p.OPERANDO],["Código",p.EST_ID]])}});
+oficial("ana_outorgas","Usos de água registrados (ANA/CNARH)","#1d4ed8",{ponto:true,
+  tip:function(p){return p.tfn_ds},
+  pop:function(p){return popup("Uso de água",[["Finalidade",p.tfn_ds],["Tipo",p.tpo_ds],["Situação",p.tsp_ds],["Manancial",p.tsu_ds||"Subterrâneo"],["Órgão",p.org_nm]])}});
+oficial("spu_marginal","Terrenos marginais da União (SPU)","#c4b5fd",{fill0:.25,
+  pop:function(p){return popup("Terreno marginal · "+p.nome_trech,[["Situação",p.situacao_t],["Etapa da demarcação",p.etapa_dema]])}});
+oficial("spu_lmeo","Linha média das enchentes (SPU)","#fde047",{semArea:true,
+  style:function(){return {color:"#fde047",weight:2,dashArray:"6 4",fill:false}},
+  pop:function(p){return popup("LMEO · "+p.nome_trech,[["Rio",p.nome_rio],["Situação",p.situacao_t],["Etapa",p.etapa_dema]])}});
+oficial("spu_ilhas","Ilhas federais (SPU)","#fb7185",{fill0:.2,
+  pop:function(p){return popup(p.nome,[["Tipo",p.tipo_ilha_]])}});
+oficial("spu_imoveis","Imóveis cadastrados na SPU","#be185d",{ponto:true,
+  tip:function(p){return p.tipoimovel},
+  pop:function(p){return popup("Imóvel na SPU · "+p.tipoimovel,[["Conceituação",p.conceituac],["Regime",p.regimeutil],["Bairro",p.bairro],["Posição","Aproximada, do cadastro"]])}});
+oficial("ti_oficial","Terras indígenas (FUNAI, via INPE)","#d946ef",{
+  tip:function(p){return "TI "+p.terrai_nom},
+  style:function(){return {color:"#d946ef",weight:2,dashArray:"7 4",fillColor:"#d946ef"}},
+  pop:function(p){return popup("TI "+p.terrai_nom,[["Etnia",p.etnia_nome],["Fase",p.fase_ti]])}});
+oficial("prodes","Desmatamento anual desde 2008 (PRODES/INPE)","#facc15",{fill0:.55,
+  style:function(){return {color:"#a16207",weight:1,fillColor:"#facc15"}},
+  pop:function(p){return popup("Desmatamento "+p.year,[["Área do polígono",num(p.area_km*100,1)+" ha"],["Imagem",dataBR(p.image_date)]])}});
+oficial("deter","Alertas DETER (INPE)","#f43f5e",{fill0:.55,
+  pop:function(p){return popup("Alerta DETER",[["Classe",p.classname],["Data",dataBR(p.view_date)]])}});
+
 // área e perímetro (ou comprimento) de uma geometria, no plano UTM
 function medir(g,id){
   var m={area:0,per:0,linha:id==="rios"};
@@ -324,6 +379,11 @@ var GRUPOS=[["base","Base urbana · IBGE",["censo","bairros","setores","urbaniza
  ["leg","Perímetro e legislação",["perimetro","leiorig","lei","leipts","memorial"],true],
  ["fund","Fundiário e ambiental",["ti","assentamentos","rios"],true],
  ["equip","Equipamentos públicos",["predios"],true],
+ ["risco","Risco geológico · SGB",["sgb_risco"],true],
+ ["car","Cadastro Ambiental Rural · CAR",["car"],true],
+ ["ana","Águas · ANA",["ana_massa","ana_estacoes","ana_outorgas"],false],
+ ["spu","Terras e imóveis da União · SPU",["spu_marginal","spu_lmeo","spu_ilhas","spu_imoveis"],false],
+ ["amb","Terras indígenas e desmatamento",["ti_oficial","prodes","deter"],false],
  ["adm","Limites administrativos",["municipio","munibge","ufs","estado","pais"],false]];
 var gbox={},gOf={};
 GRUPOS.forEach(function(g){
@@ -339,6 +399,18 @@ var sets = {};
 function svg(p,sz){return '<svg width="'+(sz||18)+'" height="'+(sz||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';}
 var POLY='M4 8 11 3l9 5-3 12-11-2z';
 var ICON={
+  car:['#16a34a','<path d="M3 20h18M5 20V9l5 3V9l5 3V6h4v14"/>'],
+  sgb_risco:['#e11d48','<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>'],
+  ana_massa:['#0284c7','<path d="M12 3s7 7 7 12a7 7 0 0 1-14 0c0-5 7-12 7-12z"/>'],
+  ana_estacoes:['#0284c7','<path d="M12 21V9M8 21h8M7 6a7 7 0 0 1 10 0M4 3a11 11 0 0 1 16 0"/><circle cx="12" cy="9" r="1.5"/>'],
+  ana_outorgas:['#1d4ed8','<path d="M4 8h9v3a3 3 0 0 0 3 3h4M7 8V4M5 4h4M18 18v.01M18 21v.01"/>'],
+  spu_marginal:['#ea580c','<path d="M3 7c3-3 6 3 9 0s6 3 9 0M4 13h16v7H4z"/>'],
+  spu_lmeo:['#ca8a04','<path d="M3 12c3-3 6 3 9 0s6 3 9 0" stroke-dasharray="4 3"/>'],
+  spu_ilhas:['#e11d48','<path d="M5 14c2-6 12-6 14 0zM2 18c3-2 5 2 8 0s5 2 8 0 3 0 4 0"/>'],
+  spu_imoveis:['#be185d','<path d="M3 10l9-6 9 6M5 10v9M10 10v9M14 10v9M19 10v9M3 21h18"/>'],
+  ti_oficial:['#c026d3','<path d="M12 3 5 13h4l-4 5h14l-4-5h4zM12 18v3" stroke-dasharray="3 2"/>'],
+  prodes:['#a16207','<path d="M12 3 7 11h3l-4 6h12l-4-6h3zM12 17v4M3 3l18 18"/>'],
+  deter:['#e11d48','<path d="M12 4a5 5 0 0 1 5 5c0 5 2 6 2 6H5s2-1 2-6a5 5 0 0 1 5-5zM10 19a2 2 0 0 0 4 0"/>'],
   predios:['#2563eb','<path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"/>'],
   censo:['#d95f0e','<path d="M4 20V11M10 20V5M16 20v-7M2 20h20"/>'],
   bairros:['#a23bb4','<path d="'+POLY+'" fill="#a23bb4" fill-opacity=".35"/><path d="M11 3v9l9-4M11 12l-5 6"/>'],
@@ -387,7 +459,7 @@ defs.forEach(function(d){
   }});
   grp.addLayer(gj);
   // opacidade inicial de preenchimento e contorno
-  var fill0={censo:.75,bairros:.15,setores:.08,urbanizadas:.55,leiorig:.08,lei:.14}[d.id]||0;
+  var fill0=d.fill0!=null?d.fill0:{censo:.75,bairros:.15,setores:.08,urbanizadas:.55,leiorig:.08,lei:.14}[d.id]||0;
   var o=sets[d.id]={grp:grp,gj:gj,def:d,fill:fill0,line:1,fill0:fill0};
   var el=document.createElement("div"); el.className="lyr"+(d.on?"":" off");
   el.innerHTML='<div class="top"><label><input type="checkbox" '+(d.on?"checked":"")+'><span style="color:'+ICON[d.id][0]+';display:flex">'+svg(ICON[d.id][1],22)+'</span><span>'+esc(d.nome)+'</span></label>'
@@ -454,7 +526,7 @@ document.getElementById("alloff").addEventListener("click",function(){for(var k 
 document.getElementById("padrao").addEventListener("click",function(){for(var k in sets)sets[k].set(!!sets[k].def.on)});
 var nb=document.getElementById("names");
 nb.addEventListener("click",function(){var on=nb.classList.toggle("on");document.getElementById("map").classList.toggle("nonames",!on)});
-function order(){["munibge","municipio","estado","ufs","pais","assentamentos","bairros","urbanizadas","censo","setores","area","memorial","leiorig","lei","perimetro","ti","rios","leipts","predios"].forEach(function(id){var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
+function order(){["munibge","municipio","estado","ufs","pais","assentamentos","ti_oficial","spu_ilhas","bairros","urbanizadas","censo","setores","area","car","ana_massa","spu_marginal","prodes","deter","memorial","leiorig","lei","perimetro","ti","spu_lmeo","rios","sgb_risco","leipts","spu_imoveis","ana_outorgas","ana_estacoes","predios"].forEach(function(id){if(!sets[id])return;var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
 defs.forEach(function(d){if(d.on)sets[d.id].grp.addTo(map)}); order(); contar();
 
 // rótulos dos bairros só em zoom >= 13

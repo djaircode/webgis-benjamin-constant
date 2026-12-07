@@ -90,7 +90,7 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
     <div class="note">Clique numa linha para aproximar. Áreas calculadas em SIRGAS 2000 / UTM 19S (EPSG:31979).</div>
 
     <h2>Fontes</h2>
-    <div class="note">IBGE: Malha de Setores Censitários 2022 (setores urbanos, bairros e área urbana da sede) e Áreas Urbanizadas do Brasil 2019. Os limites do IBGE <b>não são o perímetro urbano legal</b> do município. Perímetro e rios: arquivos de referência da Prefeitura. <b>Limites não conferidos em campo; não usar para locação, titulação ou registro.</b> A lei do perímetro ainda precisa ser confirmada. Imagens de fundo: Esri, OpenStreetMap, CARTO.</div>
+    <div class="note">IBGE: Malha de Setores Censitários 2022 (setores urbanos, bairros e área urbana da sede) e Áreas Urbanizadas do Brasil 2019. Os limites do IBGE <b>não são o perímetro urbano legal</b> do município. Perímetro, terra indígena e rios: KML entregues pela Prefeitura; memorial: INCRA/AM, 23/05/1984 (datum presumido). A lei do perímetro ainda precisa ser confirmada. <b>Limites não conferidos em campo; não usar para locação, titulação ou registro.</b> Imagens de fundo: Esri, OpenStreetMap, CARTO.</div>
   </aside>
   <div id="map"></div>
   <div class="coords" id="coords">—</div>
@@ -141,6 +141,12 @@ var defs = [
  {id:"perimetro", nome:"Perímetro urbano (Prefeitura)", on:true, op:1, sw:"#1e6bff", fc:P.perimetro,
   style:function(){return {color:"#1e6bff",weight:3,fill:false}},
   pop:function(p){return popup(p.nome,[["Área",fmt(p.area_ha)+" ha"],["Obs.",p.obs]])}},
+ {id:"memorial", nome:"Memorial INCRA 1984 (SAD69 presumido)", on:true, op:1, sw:"#00e05a", fc:P.memorial,
+  style:function(){return {color:"#00e05a",weight:2.5,fill:false,dashArray:"10 5"}},
+  pop:function(p){return popup(p.nome,[["Área",fmt(p.area_ha)+" ha"],["Obs.",p.obs]])}},
+ {id:"ti", nome:"Terra Indígena Tikuna de Santo Antônio", on:true, op:1, sw:"#ff2d2d", fc:P.ti,
+  style:function(){return {color:"#ff2d2d",weight:3,fill:false}},
+  pop:function(p){return popup(p.nome,[["Área",fmt(p.area_ha)+" ha"],["Obs.",p.obs]])}},
  {id:"rios", nome:"Rios (KML da Prefeitura)", on:true, op:1, sw:"linear-gradient(135deg,#ffdd00 50%,#ff66ff 50%)", fc:P.rios,
   style:function(f){return {color:f.properties.cor,weight:3,fill:false}},
   pop:function(p){return popup(p.nome,[["Extensão",fmt(p.km)+" km"],["Obs.",p.obs]])}}
@@ -168,14 +174,14 @@ defs.forEach(function(d){
   el.querySelector('input[type=range]').addEventListener("input",function(e){setOp(e.target.value/100)});
   holder.appendChild(el);
 });
-function order(){["bairros","urbanizadas","setores","area","perimetro","rios"].forEach(function(id){var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
+function order(){["bairros","urbanizadas","setores","area","memorial","perimetro","ti","rios"].forEach(function(id){var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
 defs.forEach(function(d){if(d.on)sets[d.id].grp.addTo(map)}); order();
 
 // rótulos dos bairros só em zoom >= 13
 function labels(){var show=map.getZoom()>=13;document.querySelectorAll(".bt").forEach(function(e){e.style.display=show?"":"none"});}
 map.on("zoomend layeradd",labels); labels();
 
-var bounds = sets.area.gj.getBounds().extend(sets.perimetro.gj.getBounds()).pad(.04);
+var bounds = sets.area.gj.getBounds().extend(sets.perimetro.gj.getBounds()).extend(sets.ti.gj.getBounds()).pad(.04);
 map.fitBounds(bounds);
 document.getElementById("fit").addEventListener("click",function(){map.fitBounds(bounds)});
 

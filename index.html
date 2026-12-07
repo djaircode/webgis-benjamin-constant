@@ -24,6 +24,7 @@ main.closed aside{display:none}
 .tabs button[aria-selected=true]{color:var(--river);border-bottom-color:var(--river);background:var(--bg)}
 .pane{flex:1;overflow:auto;padding:10px 12px 20px;min-height:0}
 .pane[hidden]{display:none}
+.pane a{color:var(--river);font-weight:600}
 .grpbox{border:1px solid var(--rule);border-radius:10px;margin-bottom:10px;background:var(--panel)}
 .grpbox>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 10px;font-weight:700;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink)}
 .grpbox>summary::-webkit-details-marker{display:none}
@@ -155,6 +156,10 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
       <div class="note">Clique numa linha para ver no mapa; clique no título da coluna para ordenar. Calculado da geometria exibida, em SIRGAS 2000 / UTM 19S. Nos rios, o valor é o comprimento. Referência, não substitui levantamento.</div>
     </div>
     <div class="pane" data-pane="inf" hidden>
+      <h2>Baixar polígonos da Lei 1.124-B/2009</h2>
+      <div class="note"><b>Com erro (como escrita):</b> <a href="dados_publicos/lei1124b_com_erro.kml" download>KML</a> · <a href="dados_publicos/lei1124b_com_erro.geojson" download>GeoJSON</a><br>
+      <b>Corrigida (hipótese):</b> <a href="dados_publicos/lei1124b_corrigida.kml" download>KML</a> · <a href="dados_publicos/lei1124b_corrigida.geojson" download>GeoJSON</a><br>
+      Interpretação do texto da lei; não é o perímetro oficial.</div>
       <h2>Medição no mapa</h2>
       <div class="note">Barra no canto superior direito: distância, área e coordenada de ponto (E/N em UTM 19S). Esc sai da ferramenta.</div>
     <h2>Fontes</h2>
@@ -216,11 +221,11 @@ var defs = [
  {id:"perimetro", nome:"Perímetro urbano (Prefeitura)", on:true, op:1, sw:"#1e6bff", fc:P.perimetro,
   style:function(){return {color:"#1e6bff",weight:3,fill:false}},
   pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
- {id:"leiorig", nome:"Lei 1.124-B · traçado ORIGINAL (como escrito)", on:true, op:1, sw:"#b6ff00", fc:LEI.original, semMedida:true,
-  style:function(){return {color:"#b6ff00",weight:2.5,fill:false,dashArray:"12 6"}},
+ {id:"leiorig", nome:"Lei 1.124-B · COM ERRO (como escrita)", on:true, op:1, sw:"#b6ff00", fc:LEI.original, semTabela:true, semArea:true,
+  style:function(){return {color:"#b6ff00",weight:2.5,fillColor:"#b6ff00",fillOpacity:1,dashArray:"12 6"}},
   pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
- {id:"lei", nome:"Lei 1.124-B · poligonal CORRIGIDA (hipótese)", on:true, op:1, sw:"#00e5c8", fc:LEI.poligono,
-  style:function(){return {color:"#00ffd5",weight:3,fill:false,dashArray:"2 6",lineCap:"round"}},
+ {id:"lei", nome:"Lei 1.124-B · CORRIGIDA (hipótese)", on:true, op:1, sw:"#00e5c8", fc:LEI.poligono,
+  style:function(){return {color:"#00ffd5",weight:3,fillColor:"#00ffd5",fillOpacity:1,dashArray:"2 6",lineCap:"round"}},
   pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
  {id:"leipts", nome:"Coordenadas da Lei 1.124-B", on:true, op:1, sw:"#00ffd5", fc:LEI.pontos, semMedida:true,
   ptl:function(f,ll){var e=f.properties.tipo==="erro";return L.circleMarker(ll,{radius:7,color:e?"#ff2d2d":"#00332b",weight:2,fillColor:e?"#fff":"#00ffd5",fillOpacity:1})},
@@ -333,14 +338,14 @@ function slider(txt,val,aria,cb){
 defs.forEach(function(d){
   var grp = L.layerGroup();
   var gj = L.geoJSON(d.fc,{style:d.style,pointToLayer:d.ptl,onEachFeature:function(f,l){
-    l.bindPopup(d.pop(f.properties)+(d.semMedida?"":medHtml(medir(f.geometry,d.id))),{minWidth:240});
+    l.bindPopup(d.pop(f.properties)+(d.semMedida||d.semArea?"":medHtml(medir(f.geometry,d.id))),{minWidth:240});
     if(f.properties.rot){l.bindTooltip(f.properties.rot,{permanent:true,direction:"right",offset:[8,0],className:"prot",opacity:1});}
     if(d.tip){l.bindTooltip(d.tip(f.properties),{sticky:true,direction:"top",opacity:.9});}
     if(d.label){l.bindTooltip(d.label(f.properties),{permanent:true,direction:"center",className:"bt",opacity:1});}
   }});
   grp.addLayer(gj);
   // opacidade inicial de preenchimento e contorno
-  var fill0={bairros:.15,setores:.08,urbanizadas:.55}[d.id]||0;
+  var fill0={bairros:.15,setores:.08,urbanizadas:.55,leiorig:.08,lei:.14}[d.id]||0;
   var o=sets[d.id]={grp:grp,gj:gj,def:d,fill:fill0,line:1,fill0:fill0};
   var el=document.createElement("div"); el.className="lyr"+(d.on?"":" off");
   el.innerHTML='<div class="top"><label><input type="checkbox" '+(d.on?"checked":"")+'><span style="color:'+ICON[d.id][0]+';display:flex">'+svg(ICON[d.id][1],22)+'</span><span>'+esc(d.nome)+'</span></label>'

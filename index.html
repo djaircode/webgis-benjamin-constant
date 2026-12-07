@@ -29,6 +29,7 @@ main.closed aside{display:none}
 .grpbox>summary::-webkit-details-marker{display:none}
 .grpbox>summary:before{content:"▸";color:var(--soft);transition:transform .15s}
 .grpbox[open]>summary:before{transform:rotate(90deg)}
+.gchk{margin:0;width:16px;height:16px;accent-color:var(--river);cursor:pointer;flex:none}
 .grpbox>summary .cnt{margin-left:auto;flex:none;font-weight:600;font-size:.72rem;color:var(--soft);background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:1px 7px;letter-spacing:0;text-transform:none}
 .grpbox>.in{padding:0 8px 6px}
 .quick{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
@@ -142,6 +143,7 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
       <div class="all">
         <div class="sl"><span>Preencher todos</span><input type="range" id="allfill" min="0" max="100" value="100" aria-label="Preenchimento de todos os polígonos"><output id="allout">100%</output></div>
         <div class="row"><button id="outline">Só contornos</button><button id="restore">Restaurar</button><button id="names" class="on">Nomes dos bairros</button></div>
+        <div class="row"><button id="allon">Ligar todas</button><button id="alloff">Desligar todas</button><button id="padrao" title="Volta às camadas que abrem ligadas">Padrão</button></div>
       </div>
       <div id="layers"></div>
     </div>
@@ -276,10 +278,13 @@ var GRUPOS=[["base","Base urbana · IBGE",["bairros","setores","urbanizadas","ar
 var gbox={},gOf={};
 GRUPOS.forEach(function(g){
   var det=document.createElement("details");det.className="grpbox";det.open=g[3];
-  det.innerHTML='<summary>'+esc(g[1])+'<span class="cnt"></span></summary><div class="in"></div>';
+  det.innerHTML='<summary><input type="checkbox" class="gchk" title="Ligar ou desligar todo o grupo" aria-label="Ligar ou desligar o grupo '+esc(g[1])+'">'+esc(g[1])+'<span class="cnt"></span></summary><div class="in"></div>';
+  var gc=det.querySelector(".gchk");
+  gc.addEventListener("click",function(e){e.stopPropagation();});
+  gc.addEventListener("change",function(){var v=gc.checked;g[2].forEach(function(id){if(sets[id])sets[id].set(v)});});
   holder.appendChild(det);gbox[g[0]]=det;g[2].forEach(function(id){gOf[id]=g[0]});
 });
-function contar(){GRUPOS.forEach(function(g){var on=g[2].filter(function(id){return sets[id]&&map.hasLayer(sets[id].grp)}).length;gbox[g[0]].querySelector(".cnt").textContent=on+"/"+g[2].length;gbox[g[0]].querySelector(".cnt").title=on+" de "+g[2].length+" camadas ligadas";});}
+function contar(){GRUPOS.forEach(function(g){var on=g[2].filter(function(id){return sets[id]&&map.hasLayer(sets[id].grp)}).length;gbox[g[0]].querySelector(".cnt").textContent=on+"/"+g[2].length;var gc=gbox[g[0]].querySelector(".gchk");gc.checked=on===g[2].length;gc.indeterminate=on>0&&on<g[2].length;gbox[g[0]].querySelector(".cnt").title=on+" de "+g[2].length+" camadas ligadas";});}
 var sets = {};
 function svg(p,sz){return '<svg width="'+(sz||18)+'" height="'+(sz||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';}
 var POLY='M4 8 11 3l9 5-3 12-11-2z';
@@ -341,7 +346,8 @@ defs.forEach(function(d){
   o.sl=slider(d.id==="rios"||d.semMedida?"Linha":"Contorno",100,"Contorno de "+d.nome,function(v){o.line=v;paint(o)});adj.appendChild(o.sl);
   var cb=el.querySelector('input[type=checkbox]');
   cb.addEventListener("change",function(){if(cb.checked){grp.addTo(map);}else{map.removeLayer(grp);} el.classList.toggle("off",!cb.checked); order(); contar();});
-  o.show=function(){if(!cb.checked){cb.checked=true;cb.dispatchEvent(new Event("change"));}};
+  o.set=function(v){if(cb.checked!==v){cb.checked=v;cb.dispatchEvent(new Event("change"));}};
+  o.show=function(){o.set(true)};
   el.querySelector('[data-a=zoom]').addEventListener("click",function(){o.show();map.fitBounds(gj.getBounds().pad(.08))});
   var ab=el.querySelector('[data-a=adj]');
   ab.addEventListener("click",function(){adj.hidden=!adj.hidden;ab.setAttribute("aria-expanded",String(!adj.hidden))});
@@ -356,6 +362,9 @@ document.getElementById("restore").addEventListener("click",function(){
   for(var k in sets){var o=sets[k];o.fill=o.fill0;o.line=1;if(o.sf)o.sf.set(o.fill0);o.sl.set(1);}
   setAll(1);
 });
+document.getElementById("allon").addEventListener("click",function(){for(var k in sets)sets[k].set(true)});
+document.getElementById("alloff").addEventListener("click",function(){for(var k in sets)sets[k].set(false)});
+document.getElementById("padrao").addEventListener("click",function(){for(var k in sets)sets[k].set(!!sets[k].def.on)});
 var nb=document.getElementById("names");
 nb.addEventListener("click",function(){var on=nb.classList.toggle("on");document.getElementById("map").classList.toggle("nonames",!on)});
 function order(){["munibge","municipio","estado","ufs","pais","assentamentos","bairros","urbanizadas","setores","area","memorial","lei","perimetro","ti","rios","leipts"].forEach(function(id){var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}

@@ -123,7 +123,7 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
     <div class="note">Percentual sobre a soma dos bairros.</div>
 
     <h2>Fontes</h2>
-    <div class="note">IBGE: Malha de Setores Censitários 2022 (setores urbanos, bairros e área urbana da sede) e Áreas Urbanizadas do Brasil 2019. Os limites do IBGE <b>não são o perímetro urbano legal</b> do município. Perímetro, terra indígena e rios: KML entregues pela Prefeitura; memorial: INCRA/AM, 23/05/1984 (datum presumido). Assentamentos: arquivo KML com fonte INCRA. A lei do perímetro ainda precisa ser confirmada. <b>Limites não conferidos em campo; não usar para locação, titulação ou registro.</b> Fronteiras e departamentos: © OpenStreetMap (ODbL), traçado de referência; estados: IBGE. Imagens de fundo: Esri, Google, OpenStreetMap, CARTO.</div>
+    <div class="note">IBGE: Malha de Setores Censitários 2022 (setores urbanos, bairros e área urbana da sede) e Áreas Urbanizadas do Brasil 2019. Os limites do IBGE <b>não são o perímetro urbano legal</b> do município. Perímetro, terra indígena e rios: KML entregues pela Prefeitura; memorial: INCRA/AM, 23/05/1984 (datum presumido). Lei 1.124-B/2009: desenho interpretado do texto, não oficial. Assentamentos: arquivo KML com fonte INCRA. A lei do perímetro ainda precisa ser confirmada. <b>Limites não conferidos em campo; não usar para locação, titulação ou registro.</b> Fronteiras e departamentos: © OpenStreetMap (ODbL), traçado de referência; estados: IBGE. Imagens de fundo: Esri, Google, OpenStreetMap, CARTO.</div>
   </aside>
   <div id="map"></div>
   <div class="coords" id="coords">—</div>
@@ -132,12 +132,14 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
 <script src="data/data.js"></script>
 <script src="data/prefeitura.js"></script>
 <script src="data/limites.js"></script>
+<script src="data/lei.js"></script>
 <script>
 (function(){
 "use strict";
 var D = window.BC_DATA;
 var P = window.BC_PREF;
 var B = window.BC_LIM;
+var LEI = window.BC_LEI;
 var map = L.map("map",{zoomControl:true,preferCanvas:false}).setView([-4.384,-70.02],13);
 L.control.scale({imperial:false,position:"bottomright"}).addTo(map);
 
@@ -177,6 +179,13 @@ var defs = [
   pop:function(p){return popup("Área urbana da sede",[["Fonte",p.fonte]])}},
  {id:"perimetro", nome:"Perímetro urbano (Prefeitura)", on:true, op:1, sw:"#1e6bff", fc:P.perimetro,
   style:function(){return {color:"#1e6bff",weight:3,fill:false}},
+  pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
+ {id:"lei", nome:"Perímetro · Lei 1.124-B/2009 (interpretação)", on:true, op:1, sw:"#00e5c8", fc:LEI.poligono,
+  style:function(){return {color:"#00ffd5",weight:3,fill:false,dashArray:"2 6",lineCap:"round"}},
+  pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
+ {id:"leipts", nome:"Coordenadas da Lei 1.124-B", on:true, op:1, sw:"#00ffd5", fc:LEI.pontos, semMedida:true,
+  ptl:function(f,ll){var e=f.properties.tipo==="erro";return L.circleMarker(ll,{radius:7,color:e?"#ff2d2d":"#00332b",weight:2,fillColor:e?"#fff":"#00ffd5",fillOpacity:1})},
+  style:function(f){var e=f.properties.tipo==="erro";return {color:e?"#ff2d2d":"#00332b",weight:2,fillColor:e?"#fff":"#00ffd5"}},
   pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
  {id:"memorial", nome:"Memorial INCRA 1984 (SAD69 presumido)", on:true, op:1, sw:"#00e05a", fc:P.memorial,
   style:function(){return {color:"#00e05a",weight:2.5,fill:false,dashArray:"10 5"}},
@@ -234,6 +243,8 @@ var ICON={
   estado:['#6b7a72','<path d="M4 4l5 5M11 11l2 2M15 15l5 5"/><circle cx="12" cy="12" r="10" stroke-dasharray="3 4"/>'],
   pais:['#b39500','<path d="M5 21V4M5 4h13l-3 4 3 4H5"/>'],
   assentamentos:['#8f3fd1','<path d="M3 11l5-4 5 4v9H3zM13 20h8v-8l-4-3-3 2"/>'],
+  lei:['#00a88c','<path d="M4 8 11 3l9 5-3 12-11-2z" stroke-dasharray="1 3"/><path d="M8 11h7M8 14h5"/>'],
+  leipts:['#00a88c','<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'],
   ti:['#ff2d2d','<path d="M12 3 5 13h4l-4 5h14l-4-5h4zM12 18v3"/>'],
   rios:['#d14fd1','<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/>']
 };
@@ -242,6 +253,7 @@ function paint(o){
   var d=o.def;
   o.gj.eachLayer(function(l){
     var st=d.style(l.feature), v=(d.id==="rios"||d.semMedida)?0:Math.min(1,o.fill*gfill);
+    if(d.ptl){l.setStyle({opacity:o.line,fillOpacity:o.line});return;}
     l.setStyle({opacity:o.line,fill:v>0,fillColor:st.fillColor||st.color,fillOpacity:v});
   });
 }
@@ -256,7 +268,7 @@ function slider(txt,val,aria,cb){
 }
 defs.forEach(function(d){
   var grp = L.layerGroup();
-  var gj = L.geoJSON(d.fc,{style:d.style,onEachFeature:function(f,l){
+  var gj = L.geoJSON(d.fc,{style:d.style,pointToLayer:d.ptl,onEachFeature:function(f,l){
     l.bindPopup(d.pop(f.properties)+(d.semMedida?"":medHtml(medir(f.geometry,d.id))),{minWidth:240});
     if(d.label){l.bindTooltip(d.label(f.properties),{permanent:true,direction:"center",className:"bt",opacity:1});}
   }});
@@ -292,7 +304,7 @@ document.getElementById("restore").addEventListener("click",function(){
 });
 var nb=document.getElementById("names");
 nb.addEventListener("click",function(){var on=nb.classList.toggle("on");document.getElementById("map").classList.toggle("nonames",!on)});
-function order(){["municipio","estado","pais","assentamentos","bairros","urbanizadas","setores","area","memorial","perimetro","ti","rios"].forEach(function(id){var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
+function order(){["municipio","estado","pais","assentamentos","bairros","urbanizadas","setores","area","memorial","lei","perimetro","ti","rios","leipts"].forEach(function(id){var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
 defs.forEach(function(d){if(d.on)sets[d.id].grp.addTo(map)}); order();
 
 // rótulos dos bairros só em zoom >= 13

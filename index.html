@@ -47,7 +47,12 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
 .leaflet-popup-content dd{margin:0}
 .bt{background:rgba(255,255,255,.85);border:0;border-radius:3px;padding:1px 4px;font-weight:700;font-size:11px;color:#17231f;box-shadow:none}
 .bt:before{display:none}
-.meas{background:#17231f;color:#fff;border:0;font-weight:600}
+.meas{background:#17231f;color:#fff;border:0;font-weight:600;white-space:nowrap}
+.mbox{background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:8px;box-shadow:var(--shadow);width:290px;max-width:calc(100vw - 80px)}
+.mbox .row button{padding:5px 9px;font-size:.82rem}
+.measuring,.measuring .leaflet-interactive{cursor:crosshair!important}
+.measuring path.leaflet-interactive{pointer-events:none!important}
+.mbox output{display:block;margin-top:6px;font-size:.82rem;white-space:pre-line;font-variant-numeric:tabular-nums}
 @media (max-width:760px){
   main{flex-direction:column}
   aside{width:100%;max-width:none;height:42%;border-right:0;border-bottom:1px solid var(--rule)}
@@ -67,6 +72,8 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
     <h2>Mapa de fundo</h2>
     <select id="basemap" aria-label="Mapa de fundo">
       <option value="sat">Imagem de satélite (Esri)</option>
+      <option value="gsat">Imagem de satélite (Google)</option>
+      <option value="ghib">Satélite com ruas e nomes (Google)</option>
       <option value="osm">OpenStreetMap</option>
       <option value="light">Claro (CARTO)</option>
     </select>
@@ -77,10 +84,8 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
     <h2>Ferramentas</h2>
     <div class="row">
       <button id="fit">Ver a cidade toda</button>
-      <button id="measure">Medir distância</button>
-      <button id="clear">Limpar medida</button>
     </div>
-    <div class="note" id="mnote">Clique em “Medir distância” e depois nos pontos do mapa.</div>
+    <div class="note">Medição (distância, área e coordenada de ponto): barra no canto superior direito do mapa.</div>
 
     <h2>Ir para o bairro</h2>
     <select id="goto" aria-label="Ir para o bairro"><option value="">Escolha um bairro…</option></select>
@@ -90,7 +95,7 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
     <div class="note">Clique numa linha para aproximar. Áreas calculadas em SIRGAS 2000 / UTM 19S (EPSG:31979).</div>
 
     <h2>Fontes</h2>
-    <div class="note">IBGE: Malha de Setores Censitários 2022 (setores urbanos, bairros e área urbana da sede) e Áreas Urbanizadas do Brasil 2019. Os limites do IBGE <b>não são o perímetro urbano legal</b> do município. Perímetro, terra indígena e rios: KML entregues pela Prefeitura; memorial: INCRA/AM, 23/05/1984 (datum presumido). A lei do perímetro ainda precisa ser confirmada. <b>Limites não conferidos em campo; não usar para locação, titulação ou registro.</b> Imagens de fundo: Esri, OpenStreetMap, CARTO.</div>
+    <div class="note">IBGE: Malha de Setores Censitários 2022 (setores urbanos, bairros e área urbana da sede) e Áreas Urbanizadas do Brasil 2019. Os limites do IBGE <b>não são o perímetro urbano legal</b> do município. Perímetro, terra indígena e rios: KML entregues pela Prefeitura; memorial: INCRA/AM, 23/05/1984 (datum presumido). A lei do perímetro ainda precisa ser confirmada. <b>Limites não conferidos em campo; não usar para locação, titulação ou registro.</b> Imagens de fundo: Esri, Google, OpenStreetMap, CARTO.</div>
   </aside>
   <div id="map"></div>
   <div class="coords" id="coords">—</div>
@@ -108,6 +113,8 @@ L.control.scale({imperial:false,position:"bottomright"}).addTo(map);
 
 var base = {
   sat:  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagem: Esri, Maxar, Earthstar Geographics"}),
+  gsat: L.tileLayer("https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",{maxZoom:20,subdomains:"0123",attribution:"Imagem: © Google"}),
+  ghib: L.tileLayer("https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",{maxZoom:20,subdomains:"0123",attribution:"Imagem: © Google"}),
   osm:  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}),
   light:L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{maxZoom:20,subdomains:"abcd",attribution:"© OpenStreetMap, © CARTO"})
 };
@@ -204,20 +211,74 @@ function zoomTo(n){
 var co=document.getElementById("coords");
 map.on("mousemove",function(e){co.textContent=e.latlng.lat.toFixed(6)+", "+e.latlng.lng.toFixed(6)});
 
-// medir distância
-var mOn=false, pts=[], line=null, mk=L.layerGroup().addTo(map), bt=document.getElementById("measure"), mn=document.getElementById("mnote");
-function km(m){return m>=1000?(m/1000).toLocaleString("pt-BR",{maximumFractionDigits:3})+" km":Math.round(m).toLocaleString("pt-BR")+" m";}
-function total(){var s=0;for(var i=1;i<pts.length;i++)s+=pts[i-1].distanceTo(pts[i]);return s;}
-bt.addEventListener("click",function(){mOn=!mOn;bt.classList.toggle("on",mOn);map.getContainer().style.cursor=mOn?"crosshair":"";mn.textContent=mOn?"Medindo: clique nos pontos. Clique em “Limpar medida” para recomeçar.":"Clique em “Medir distância” e depois nos pontos do mapa.";});
+// medição: distância, área e ponto, calculadas em SIRGAS 2000 / UTM 19S
+function utm(ll){
+  var a=6378137,f=1/298.257222101,e2=f*(2-f),ep=e2/(1-e2),k0=.9996,r=Math.PI/180;
+  var p=ll.lat*r,l=(ll.lng+69)*r,s=Math.sin(p),c=Math.cos(p),t=Math.tan(p);
+  var N=a/Math.sqrt(1-e2*s*s),T=t*t,C=ep*c*c,A=c*l;
+  var M=a*((1-e2/4-3*e2*e2/64-5*e2*e2*e2/256)*p-(3*e2/8+3*e2*e2/32+45*e2*e2*e2/1024)*Math.sin(2*p)+(15*e2*e2/256+45*e2*e2*e2/1024)*Math.sin(4*p)-(35*e2*e2*e2/3072)*Math.sin(6*p));
+  var E=500000+k0*N*(A+(1-T+C)*Math.pow(A,3)/6+(5-18*T+T*T+72*C-58*ep)*Math.pow(A,5)/120);
+  var n=10000000+k0*(M+N*t*(A*A/2+(5-T+9*C+4*C*C)*Math.pow(A,4)/24+(61-58*T+T*T+600*C-330*ep)*Math.pow(A,6)/720));
+  return [E,n];
+}
+function num(v,d){return v.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});}
+function len(m){return m>=1000?num(m/1000,3)+" km":num(m,1)+" m";}
+function seg(a,b){var p=utm(a),q=utm(b),x=q[0]-p[0],y=q[1]-p[1],az=(Math.atan2(x,y)*180/Math.PI+360)%360,t=Math.round(az*3600)%1296000;
+  return {d:Math.hypot(x,y),az:Math.floor(t/3600)+"°"+String(Math.floor(t%3600/60)).padStart(2,"0")+"'"+String(t%60).padStart(2,"0")+'"'};}
+function area(v){var u=v.map(utm),s=0;for(var i=0;i<u.length;i++){var j=(i+1)%u.length;s+=(u[i][0]-u[0][0])*(u[j][1]-u[0][1])-(u[j][0]-u[0][0])*(u[i][1]-u[0][1]);}return Math.abs(s)/2;}
+
+var mode=null, pts=[], g=L.layerGroup().addTo(map), out, btns={};
+var HELP={dist:"Clique nos pontos do mapa.",area:"Clique nos vértices (mínimo 3).",ponto:"Clique no ponto desejado."};
+var Bar=L.Control.extend({options:{position:"topright"},onAdd:function(){
+  var d=L.DomUtil.create("div","mbox");
+  d.innerHTML='<div class="row"><button data-m="dist">Distância</button><button data-m="area">Área</button><button data-m="ponto">Ponto</button><button data-a="undo" title="Desfazer o último ponto">Desfazer</button><button data-a="clear">Limpar</button></div><output>Escolha uma ferramenta de medição.</output>';
+  out=d.querySelector("output");
+  d.querySelectorAll("button").forEach(function(b){
+    if(b.dataset.m)btns[b.dataset.m]=b;
+    b.addEventListener("click",function(){
+      if(b.dataset.m){setMode(mode===b.dataset.m?null:b.dataset.m);}
+      else{if(b.dataset.a==="undo")pts.pop();else pts=[];draw();}
+    });
+  });
+  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
+  return d;
+}});
+map.addControl(new Bar());
+function setMode(m){
+  mode=m;pts=[];
+  for(var k in btns)btns[k].classList.toggle("on",k===m);
+  map.getContainer().classList.toggle("measuring",!!m);
+  if(m){map.closePopup();map.doubleClickZoom.disable();}else{map.doubleClickZoom.enable();}
+  draw();
+}
+function draw(){
+  g.clearLayers();
+  if(!mode){out.textContent="Escolha uma ferramenta de medição.";return;}
+  if(!pts.length){out.textContent=HELP[mode];return;}
+  var st={color:"#ff9500",weight:3,interactive:false};
+  pts.forEach(function(p){L.circleMarker(p,{radius:4,color:"#fff",weight:2,fillColor:"#d9661c",fillOpacity:1,interactive:false}).addTo(g)});
+  if(mode==="ponto"){var p=pts[pts.length-1],u=utm(p);
+    out.textContent="E "+num(u[0],2)+" m\nN "+num(u[1],2)+" m (UTM 19S)\nLat "+p.lat.toFixed(6)+"  Lon "+p.lng.toFixed(6);return;}
+  var closed=mode==="area"&&pts.length>2;
+  if(closed)L.polygon(pts,Object.assign({fill:false},st)).addTo(g);else L.polyline(pts,st).addTo(g);
+  var tot=0,n=pts.length,last=null;
+  for(var i=1;i<n+(closed?1:0);i++){
+    var a=pts[i-1],b=pts[i%n],s=seg(a,b);tot+=s.d;if(i<n)last=s;
+    L.tooltip({permanent:true,direction:"center",className:"meas"}).setLatLng([(a.lat+b.lat)/2,(a.lng+b.lng)/2]).setContent(len(s.d)).addTo(g);
+  }
+  var t;
+  if(mode==="dist")t="Distância total: "+len(tot);
+  else if(closed){var m2=area(pts);t="Área: "+num(m2,0)+" m² ("+num(m2/10000,4)+" ha)\nPerímetro: "+len(tot);}
+  else t=HELP.area;
+  if(last)t+="\nÚltimo lado: "+len(last.d)+" · azimute "+last.az;
+  out.textContent=t+"\nValores no plano UTM; apenas referência.";
+}
 map.on("click",function(e){
-  if(!mOn)return;
-  pts.push(e.latlng);
-  L.circleMarker(e.latlng,{radius:4,color:"#fff",weight:2,fillColor:"#d9661c",fillOpacity:1,interactive:false}).addTo(mk);
-  if(line)map.removeLayer(line);
-  line=L.polyline(pts,{color:"#d9661c",weight:3,interactive:false}).addTo(map);
-  mn.textContent="Distância: "+km(total())+" ("+pts.length+" ponto"+(pts.length>1?"s":"")+")";
+  if(!mode)return;
+  if(mode==="ponto")pts=[];
+  pts.push(e.latlng);draw();
 });
-document.getElementById("clear").addEventListener("click",function(){pts=[];mk.clearLayers();if(line){map.removeLayer(line);line=null}mn.textContent=mOn?"Medindo: clique nos pontos.":"Clique em “Medir distância” e depois nos pontos do mapa.";});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&mode)setMode(null)});
 })();
 </script>
 </body>

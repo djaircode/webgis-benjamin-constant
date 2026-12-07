@@ -100,6 +100,8 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
 .ref{background:rgba(0,0,0,.65);color:#fff;border:0;font-weight:600;font-size:12px}
 .ref:before{display:none}
 .ref.pais{background:#ffea00;color:#17231f;font-size:13px;letter-spacing:.12em;font-weight:800}
+.prot{background:#00332b;color:#fff;border:0;font-size:11px;font-weight:700;padding:1px 5px}
+.prot:before{display:none}
 .nonames .bt{display:none!important}
 .measuring,.measuring .leaflet-interactive{cursor:crosshair!important}
 .measuring path.leaflet-interactive{pointer-events:none!important}
@@ -214,7 +216,10 @@ var defs = [
  {id:"perimetro", nome:"Perímetro urbano (Prefeitura)", on:true, op:1, sw:"#1e6bff", fc:P.perimetro,
   style:function(){return {color:"#1e6bff",weight:3,fill:false}},
   pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
- {id:"lei", nome:"Perímetro · Lei 1.124-B/2009 (interpretação)", on:true, op:1, sw:"#00e5c8", fc:LEI.poligono,
+ {id:"leiorig", nome:"Lei 1.124-B · traçado ORIGINAL (como escrito)", on:true, op:1, sw:"#b6ff00", fc:LEI.original, semMedida:true,
+  style:function(){return {color:"#b6ff00",weight:2.5,fill:false,dashArray:"12 6"}},
+  pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
+ {id:"lei", nome:"Lei 1.124-B · poligonal CORRIGIDA (hipótese)", on:true, op:1, sw:"#00e5c8", fc:LEI.poligono,
   style:function(){return {color:"#00ffd5",weight:3,fill:false,dashArray:"2 6",lineCap:"round"}},
   pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
  {id:"leipts", nome:"Coordenadas da Lei 1.124-B", on:true, op:1, sw:"#00ffd5", fc:LEI.pontos, semMedida:true,
@@ -272,7 +277,7 @@ function medHtml(m){
 }
 var holder = document.getElementById("layers");
 var GRUPOS=[["base","Base urbana · IBGE",["bairros","setores","urbanizadas","area"],true],
- ["leg","Perímetro e legislação",["perimetro","lei","leipts","memorial"],true],
+ ["leg","Perímetro e legislação",["perimetro","leiorig","lei","leipts","memorial"],true],
  ["fund","Fundiário e ambiental",["ti","assentamentos","rios"],true],
  ["adm","Limites administrativos",["municipio","munibge","ufs","estado","pais"],false]];
 var gbox={},gOf={};
@@ -302,6 +307,7 @@ var ICON={
   pais:['#b39500','<path d="M5 21V4M5 4h13l-3 4 3 4H5"/>'],
   assentamentos:['#8f3fd1','<path d="M3 11l5-4 5 4v9H3zM13 20h8v-8l-4-3-3 2"/>'],
   lei:['#00a88c','<path d="M4 8 11 3l9 5-3 12-11-2z" stroke-dasharray="1 3"/><path d="M8 11h7M8 14h5"/>'],
+  leiorig:['#6f9c00','<path d="M4 8 11 3l9 5-3 12-11-2z" stroke-dasharray="4 3"/><path d="m9 9 6 6M15 9l-6 6"/>'],
   leipts:['#00a88c','<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'],
   ti:['#ff2d2d','<path d="M12 3 5 13h4l-4 5h14l-4-5h4zM12 18v3"/>'],
   rios:['#d14fd1','<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/>']
@@ -328,6 +334,7 @@ defs.forEach(function(d){
   var grp = L.layerGroup();
   var gj = L.geoJSON(d.fc,{style:d.style,pointToLayer:d.ptl,onEachFeature:function(f,l){
     l.bindPopup(d.pop(f.properties)+(d.semMedida?"":medHtml(medir(f.geometry,d.id))),{minWidth:240});
+    if(f.properties.rot){l.bindTooltip(f.properties.rot,{permanent:true,direction:"right",offset:[8,0],className:"prot",opacity:1});}
     if(d.tip){l.bindTooltip(d.tip(f.properties),{sticky:true,direction:"top",opacity:.9});}
     if(d.label){l.bindTooltip(d.label(f.properties),{permanent:true,direction:"center",className:"bt",opacity:1});}
   }});
@@ -367,7 +374,7 @@ document.getElementById("alloff").addEventListener("click",function(){for(var k 
 document.getElementById("padrao").addEventListener("click",function(){for(var k in sets)sets[k].set(!!sets[k].def.on)});
 var nb=document.getElementById("names");
 nb.addEventListener("click",function(){var on=nb.classList.toggle("on");document.getElementById("map").classList.toggle("nonames",!on)});
-function order(){["munibge","municipio","estado","ufs","pais","assentamentos","bairros","urbanizadas","setores","area","memorial","lei","perimetro","ti","rios","leipts"].forEach(function(id){var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
+function order(){["munibge","municipio","estado","ufs","pais","assentamentos","bairros","urbanizadas","setores","area","memorial","leiorig","lei","perimetro","ti","rios","leipts"].forEach(function(id){var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
 defs.forEach(function(d){if(d.on)sets[d.id].grp.addTo(map)}); order(); contar();
 
 // rótulos dos bairros só em zoom >= 13

@@ -25,6 +25,7 @@ main.closed aside{display:none}
 .pane{flex:1;overflow:auto;padding:10px 12px 20px;min-height:0}
 .pane[hidden]{display:none}
 .pane a{color:var(--river);font-weight:600}
+.censo select{width:100%;margin:6px 0 4px}
 .grpbox{border:1px solid var(--rule);border-radius:10px;margin-bottom:10px;background:var(--panel)}
 .grpbox>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 10px;font-weight:700;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink)}
 .grpbox>summary::-webkit-details-marker{display:none}
@@ -160,6 +161,9 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
       <div class="note"><b>Com erro (como escrita):</b> <a href="dados_publicos/lei1124b_com_erro.kml" download>KML</a> · <a href="dados_publicos/lei1124b_com_erro.geojson" download>GeoJSON</a><br>
       <b>Corrigida (hipótese):</b> <a href="dados_publicos/lei1124b_corrigida.kml" download>KML</a> · <a href="dados_publicos/lei1124b_corrigida.geojson" download>GeoJSON</a><br>
       Interpretação do texto da lei; não é o perímetro oficial.</div>
+      <h2>Censo 2022 por setor (sede)</h2>
+      <div class="note">Camada "Censo 2022 por setor" na aba Camadas. Tabelas: <a href="dados_publicos/censo2022_setores_sede.csv" download>setores (CSV)</a> · <a href="dados_publicos/censo2022_bairros_sede.csv" download>bairros (CSV)</a><br>
+      % dos domicílios particulares permanentes ocupados. Fonte: IBGE, Censo Demográfico 2022.</div>
       <h2>Medição no mapa</h2>
       <div class="note">Barra no canto superior direito: distância, área e coordenada de ponto (E/N em UTM 19S). Esc sai da ferramenta.</div>
     <h2>Fontes</h2>
@@ -174,6 +178,7 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
 <script src="data/prefeitura.js"></script>
 <script src="data/limites.js"></script>
 <script src="data/lei.js"></script>
+<script src="data/censo.js"></script>
 <script>
 (function(){
 "use strict";
@@ -203,14 +208,29 @@ var cores = ["#e6194b","#3cb44b","#4363d8","#f58231","#911eb4","#42d4f4","#f032e
 var nomes = D.bairros.features.map(function(f){return f.properties.NM_BAIRRO}).sort();
 var cor = {}; nomes.forEach(function(n,i){cor[n]=cores[i%cores.length]});
 
+// Censo 2022 por setor: indicador escolhido na própria camada
+var CENSO_IND=[
+ ["sem_banheiro_excl","Sem banheiro exclusivo (%)",[5,15,30,45]],
+ ["agua_nao_encanada","Água não encanada na moradia (%)",[5,15,30,50]],
+ ["esgoto_inadequado","Esgoto sem rede nem fossa séptica (%)",[40,60,80,90]],
+ ["esgoto_vala_rio","Esgoto em vala, rio ou igarapé (%)",[10,25,40,60]],
+ ["lixo_nao_coletado","Lixo não coletado (%)",[2,5,10,25]],
+ ["seis_ou_mais","Domicílios com 6+ moradores (%)",[10,20,30,40]],
+ ["dom_por_ha","Domicílios por hectare",[3,8,15,25]]];
+var CENSO_COR=["#fff5cd","#fed98e","#fe9929","#d95f0e","#993404"], censoSel=CENSO_IND[0];
+function censoCor(v){if(v==null)return "#9ca3af";var q=censoSel[2],i=0;while(i<q.length&&v>=q[i])i++;return CENSO_COR[i];}
+function num1(v){return v==null?"sem dado (sigilo)":String(v).replace(".",",");}
 var defs = [
+ {id:"censo", nome:"Censo 2022 por setor (mapa temático)", on:false, op:.75, sw:"#d95f0e", fc:window.BC_CENSO, semTabela:true, semArea:true,
+  style:function(f){return {color:"#5b3a1a",weight:1,fillColor:censoCor(f.properties[censoSel[0]]),fillOpacity:.75}},
+  pop:function(p){return popup("Setor "+p.CD_SETOR+" · "+p.bairro,[["Favela/comunidade",p.fcu||"Não"],["Pessoas",p.pessoas],["Domicílios",p.domicilios]].concat(CENSO_IND.map(function(c){return [c[1],num1(p[c[0]])]})))}},
  {id:"bairros",  nome:"Bairros (IBGE 2022)", on:true,  op:.15, sw:"linear-gradient(135deg,#e6194b,#4363d8,#3cb44b)", fc:D.bairros,
   style:function(f){return {color:"#fff",weight:1.5,fillColor:cor[f.properties.NM_BAIRRO],fillOpacity:1}},
   pop:function(p){return popup("Bairro "+p.NM_BAIRRO,[])},
   label:function(p){return p.NM_BAIRRO}},
  {id:"setores",  nome:"Setores urbanos (IBGE 2022)", on:false, op:.6, sw:"transparent", fc:D.setores,
   style:function(){return {color:"#ffd23f",weight:1.2,fillColor:"#ffd23f",fillOpacity:.08}},
-  pop:function(p){return popup("Setor "+p.CD_SETOR,[["Situação",p.SITUACAO],["Bairro",p.NM_BAIRRO],["Face de quadra/ocupação",p.NM_FCU]])}},
+  pop:function(p){return popup("Setor "+p.CD_SETOR,[["Situação",p.SITUACAO],["Bairro",p.NM_BAIRRO],["Favela ou comunidade urbana",p.NM_FCU==="."||!p.NM_FCU?"Não":p.NM_FCU]])}},
  {id:"urbanizadas", nome:"Áreas urbanizadas (IBGE 2019)", on:false, op:.55, sw:"#c2410c", fc:D.urbanizadas,
   style:function(f){var d=f.properties.Densidade==="Densa";return {color:d?"#7c2d12":"#c2410c",weight:1,fillColor:d?"#b91c1c":"#fb923c",fillOpacity:1}},
   pop:function(p){return popup("Área urbanizada 2019",[["Densidade",p.Densidade],["Tipo",p.Tipo],["Comparação com 2015",p.Comparacao]])},
@@ -281,7 +301,7 @@ function medHtml(m){
    :'<dt>Área</dt><dd>'+num(m.area/1e4,2)+' ha ('+num(m.area/1e6,3)+' km²)</dd><dt>Perímetro</dt><dd>'+len(m.per)+'</dd>')+'</dl>';
 }
 var holder = document.getElementById("layers");
-var GRUPOS=[["base","Base urbana · IBGE",["bairros","setores","urbanizadas","area"],true],
+var GRUPOS=[["base","Base urbana · IBGE",["censo","bairros","setores","urbanizadas","area"],true],
  ["leg","Perímetro e legislação",["perimetro","leiorig","lei","leipts","memorial"],true],
  ["fund","Fundiário e ambiental",["ti","assentamentos","rios"],true],
  ["adm","Limites administrativos",["municipio","munibge","ufs","estado","pais"],false]];
@@ -299,6 +319,7 @@ var sets = {};
 function svg(p,sz){return '<svg width="'+(sz||18)+'" height="'+(sz||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';}
 var POLY='M4 8 11 3l9 5-3 12-11-2z';
 var ICON={
+  censo:['#d95f0e','<path d="M4 20V11M10 20V5M16 20v-7M2 20h20"/>'],
   bairros:['#a23bb4','<path d="'+POLY+'" fill="#a23bb4" fill-opacity=".35"/><path d="M11 3v9l9-4M11 12l-5 6"/>'],
   setores:['#c99700','<path d="M4 4h16v16H4zM12 4v16M4 12h16"/>'],
   urbanizadas:['#c2410c','<path d="M3 21V10l6-4v15M9 21V4h8v17M17 11h4v10M2 21h20"/>'],
@@ -345,7 +366,7 @@ defs.forEach(function(d){
   }});
   grp.addLayer(gj);
   // opacidade inicial de preenchimento e contorno
-  var fill0={bairros:.15,setores:.08,urbanizadas:.55,leiorig:.08,lei:.14}[d.id]||0;
+  var fill0={censo:.75,bairros:.15,setores:.08,urbanizadas:.55,leiorig:.08,lei:.14}[d.id]||0;
   var o=sets[d.id]={grp:grp,gj:gj,def:d,fill:fill0,line:1,fill0:fill0};
   var el=document.createElement("div"); el.className="lyr"+(d.on?"":" off");
   el.innerHTML='<div class="top"><label><input type="checkbox" '+(d.on?"checked":"")+'><span style="color:'+ICON[d.id][0]+';display:flex">'+svg(ICON[d.id][1],22)+'</span><span>'+esc(d.nome)+'</span></label>'
@@ -354,6 +375,15 @@ defs.forEach(function(d){
    +'<div class="adj" hidden></div>'
    +(d.legend?'<div class="leg">'+d.legend.map(function(x){return '<i style="background:'+x[0]+'"></i><span>'+x[1]+'</span>'}).join("")+'</div>':"");
   var adj=el.querySelector(".adj");
+  if(d.id==="censo"){
+    var box=document.createElement("div");box.className="censo";
+    box.innerHTML='<select aria-label="Indicador do Censo 2022">'+CENSO_IND.map(function(c,i){return '<option value="'+i+'">'+esc(c[1])+'</option>'}).join("")+'</select><div class="leg"></div>';
+    var legenda=function(){var q=censoSel[2],f=function(x){return String(x).replace(".",",")};
+      var r=["menos de "+f(q[0])].concat(q.slice(1).map(function(x,i){return f(q[i])+" a "+f(x)}),[f(q[q.length-1])+" ou mais"]);
+      box.querySelector(".leg").innerHTML=r.map(function(t,i){return '<i style="background:'+CENSO_COR[i]+'"></i><span>'+t+'</span>'}).join("")+'<i style="background:#9ca3af"></i><span>sem dado</span>';};
+    box.querySelector("select").addEventListener("change",function(e){censoSel=CENSO_IND[+e.target.value];legenda();paint(o);o.show();});
+    legenda();el.appendChild(box);
+  }
   if(d.id!=="rios"&&!d.semMedida){o.sf=slider("Preenchimento",Math.round(fill0*100),"Preenchimento de "+d.nome,function(v){o.fill=v;paint(o)});adj.appendChild(o.sf);}
   o.sl=slider(d.id==="rios"||d.semMedida?"Linha":"Contorno",100,"Contorno de "+d.nome,function(v){o.line=v;paint(o)});adj.appendChild(o.sl);
   var cb=el.querySelector('input[type=checkbox]');
@@ -379,7 +409,7 @@ document.getElementById("alloff").addEventListener("click",function(){for(var k 
 document.getElementById("padrao").addEventListener("click",function(){for(var k in sets)sets[k].set(!!sets[k].def.on)});
 var nb=document.getElementById("names");
 nb.addEventListener("click",function(){var on=nb.classList.toggle("on");document.getElementById("map").classList.toggle("nonames",!on)});
-function order(){["munibge","municipio","estado","ufs","pais","assentamentos","bairros","urbanizadas","setores","area","memorial","leiorig","lei","perimetro","ti","rios","leipts"].forEach(function(id){var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
+function order(){["munibge","municipio","estado","ufs","pais","assentamentos","bairros","urbanizadas","censo","setores","area","memorial","leiorig","lei","perimetro","ti","rios","leipts"].forEach(function(id){var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
 defs.forEach(function(d){if(d.on)sets[d.id].grp.addTo(map)}); order(); contar();
 
 // rótulos dos bairros só em zoom >= 13

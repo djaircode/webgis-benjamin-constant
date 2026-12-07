@@ -123,7 +123,7 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
     <div class="note">Percentual sobre a soma dos bairros.</div>
 
     <h2>Fontes</h2>
-    <div class="note">IBGE: Malha de Setores Censitários 2022 (setores urbanos, bairros e área urbana da sede) e Áreas Urbanizadas do Brasil 2019. Os limites do IBGE <b>não são o perímetro urbano legal</b> do município. Perímetro, terra indígena e rios: KML entregues pela Prefeitura; memorial: INCRA/AM, 23/05/1984 (datum presumido). Lei 1.124-B/2009: desenho interpretado do texto, não oficial. Assentamentos: arquivo KML com fonte INCRA. A lei do perímetro ainda precisa ser confirmada. <b>Limites não conferidos em campo; não usar para locação, titulação ou registro.</b> Fronteiras e departamentos: © OpenStreetMap (ODbL), traçado de referência; estados: IBGE. Imagens de fundo: Esri, Google, OpenStreetMap, CARTO.</div>
+    <div class="note">IBGE: Malha de Setores Censitários 2022 (setores urbanos, bairros e área urbana da sede) e Áreas Urbanizadas do Brasil 2019. Os limites do IBGE <b>não são o perímetro urbano legal</b> do município. Perímetro, terra indígena e rios: KML entregues pela Prefeitura; memorial: INCRA/AM, 23/05/1984 (datum presumido). Lei 1.124-B/2009: desenho interpretado do texto, não oficial. Assentamentos: arquivo KML com fonte INCRA. A lei do perímetro ainda precisa ser confirmada. <b>Limites não conferidos em campo; não usar para locação, titulação ou registro.</b> Fronteiras e departamentos: © OpenStreetMap (ODbL), traçado de referência; estados e municípios: IBGE (malhas, qualidade intermediária). Imagens de fundo: Esri, Google, OpenStreetMap, CARTO.</div>
   </aside>
   <div id="map"></div>
   <div class="coords" id="coords">—</div>
@@ -196,8 +196,16 @@ var defs = [
  {id:"municipio", nome:"Limite do município (KML da Prefeitura)", on:true, op:1, sw:"#ff9f1c", fc:B.municipio,
   style:function(){return {color:"#ff9f1c",weight:2.5,fill:false}},
   pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
- {id:"estado", nome:"Divisas de estados / departamentos", on:true, op:1, sw:"#fff", fc:B.estado, semMedida:true,
-  style:function(){return {color:"#ffffff",weight:2,fill:false,dashArray:"6 6"}},
+ {id:"munibge", nome:"Divisas municipais · AM e AC (IBGE)", on:true, op:1, sw:"#ffb3c7", fc:B.municipios_ibge, semTabela:true,
+  style:function(){return {color:"#ffb3c7",weight:1.4,fill:false}},
+  tip:function(p){return p.nome+" ("+p.sigla+")"},
+  pop:function(p){return popup("Município: "+p.nome+" ("+p.sigla+")",[["Código IBGE",p.codigo],["Obs.",p.obs]])}},
+ {id:"ufs", nome:"Divisas estaduais do Brasil (IBGE)", on:true, op:1, sw:"#fff", fc:B.ufs, semTabela:true,
+  style:function(){return {color:"#ffffff",weight:3,fill:false,dashArray:"10 4 2 4"}},
+  tip:function(p){return p.nome+" ("+p.sigla+")"},
+  pop:function(p){return popup("Estado: "+p.nome,[["Código IBGE",p.codigo],["Obs.",p.obs]])}},
+ {id:"estado", nome:"Departamentos do Peru e da Colômbia (OSM)", on:true, op:1, sw:"#bbb", fc:B.estado, semMedida:true,
+  style:function(){return {color:"#d0d0d0",weight:1.6,fill:false,dashArray:"6 6"}},
   pop:function(p){return popup(p.nome,[["Obs.",p.obs]])}},
  {id:"pais", nome:"Fronteiras Brasil · Peru · Colômbia", on:true, op:1, sw:"#ffea00", fc:B.pais, semMedida:true,
   style:function(){return {color:"#ffea00",weight:4,fill:false,dashArray:"14 6 3 6"}},
@@ -241,6 +249,8 @@ var ICON={
   memorial:['#00a343','<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/>'],
   municipio:['#e07b00','<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>'],
   estado:['#6b7a72','<path d="M4 4l5 5M11 11l2 2M15 15l5 5"/><circle cx="12" cy="12" r="10" stroke-dasharray="3 4"/>'],
+  munibge:['#d6607e','<path d="M3 5h18v14H3zM9 5v14M15 5v6M15 11h6M9 13h6"/>'],
+  ufs:['#6b7a72','<path d="M4 7 9 4l6 2 5-2v13l-5 3-6-2-5 2z" stroke-dasharray="4 2"/>'],
   pais:['#b39500','<path d="M5 21V4M5 4h13l-3 4 3 4H5"/>'],
   assentamentos:['#8f3fd1','<path d="M3 11l5-4 5 4v9H3zM13 20h8v-8l-4-3-3 2"/>'],
   lei:['#00a88c','<path d="M4 8 11 3l9 5-3 12-11-2z" stroke-dasharray="1 3"/><path d="M8 11h7M8 14h5"/>'],
@@ -270,6 +280,7 @@ defs.forEach(function(d){
   var grp = L.layerGroup();
   var gj = L.geoJSON(d.fc,{style:d.style,pointToLayer:d.ptl,onEachFeature:function(f,l){
     l.bindPopup(d.pop(f.properties)+(d.semMedida?"":medHtml(medir(f.geometry,d.id))),{minWidth:240});
+    if(d.tip){l.bindTooltip(d.tip(f.properties),{sticky:true,direction:"top",opacity:.9});}
     if(d.label){l.bindTooltip(d.label(f.properties),{permanent:true,direction:"center",className:"bt",opacity:1});}
   }});
   grp.addLayer(gj);
@@ -304,7 +315,7 @@ document.getElementById("restore").addEventListener("click",function(){
 });
 var nb=document.getElementById("names");
 nb.addEventListener("click",function(){var on=nb.classList.toggle("on");document.getElementById("map").classList.toggle("nonames",!on)});
-function order(){["municipio","estado","pais","assentamentos","bairros","urbanizadas","setores","area","memorial","lei","perimetro","ti","rios","leipts"].forEach(function(id){var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
+function order(){["munibge","municipio","estado","ufs","pais","assentamentos","bairros","urbanizadas","setores","area","memorial","lei","perimetro","ti","rios","leipts"].forEach(function(id){var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
 defs.forEach(function(d){if(d.on)sets[d.id].grp.addTo(map)}); order();
 
 // rótulos dos bairros só em zoom >= 13
@@ -343,7 +354,7 @@ function zoomTo(n){
 // tabela de todas as feições
 var mt=document.querySelector("#meds tbody"), linhas=[["Camada","Feição","Área (ha)","Perímetro ou comprimento (m)"]];
 defs.forEach(function(d){
-  if(d.semMedida)return;
+  if(d.semMedida||d.semTabela)return;
   var h=document.createElement("tr");h.className="grp";h.innerHTML='<td colspan="3">'+esc(d.nome)+'</td>';mt.appendChild(h);
   var i=0;
   sets[d.id].gj.eachLayer(function(l){

@@ -172,7 +172,10 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
       <div class="note"><b>Conforme o memorial:</b> <a href="dados_publicos/leis_doacao_conforme_memorial.kml" download>KML</a> · <a href="dados_publicos/leis_doacao_conforme_memorial.geojson" download>GeoJSON</a><br>
       <b>Lei nº 1.264/2016 como escrita (com erro):</b> <a href="dados_publicos/leis_doacao_com_erro.kml" download>KML</a> · <a href="dados_publicos/leis_doacao_com_erro.geojson" download>GeoJSON</a><br>
       Desenhadas: Lei nº 1.099/2007 (coordenadas do memorial), Lei nº 1.264/2016 (P-01 recalculado) e Lei nº 996/2001 (posição presumida). Sem desenho: Lei nº 1.035/2003, Lei nº 1.078/2006 (o memorial não fecha e não tem coordenada) e Lei nº 1.243/2015 (sem memorial no arquivo). Nomes de pessoas físicas omitidos. Não substitui a planta nem o registro.</div>
-      <h2>Censo 2022 por setor (sede)</h2>
+      <h2>Planta da Gleba Nutexa (Prefeitura)</h2>
+      <div class="note"><b>Lotes da planta (76):</b> <a href="dados_publicos/nutexa_lotes.geojson" download>GeoJSON</a> · <b>Candidatos por área:</b> <a href="dados_publicos/nutexa_candidatos.geojson" download>GeoJSON</a> · <b>Lei nº 1.264/2016 x lotes:</b> <a href="dados_publicos/nutexa_sobreposicao.geojson" download>GeoJSON</a><br>
+      A planta foi georreferenciada pelas vias, com precisão aproximada de 20 a 30 m. Os números de lote vêm de OCR e podem se repetir. Os candidatos são apenas por área e não provam qual lote corresponde à lei. Sem nomes de ocupantes. Não serve para locação, titulação ou registro.</div>
+<h2>Censo 2022 por setor (sede)</h2>
       <div class="note">Camada "Censo 2022 por setor" na aba Camadas. Tabelas: <a href="dados_publicos/censo2022_setores_sede.csv" download>setores (CSV)</a> · <a href="dados_publicos/censo2022_bairros_sede.csv" download>bairros (CSV)</a><br>
       % dos domicílios particulares permanentes ocupados. Fonte: IBGE, Censo Demográfico 2022.</div>
       <h2>Prédios e equipamentos públicos</h2>
@@ -200,6 +203,7 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
 <script src="data/oficiais.js"></script>
 <script src="data/matricula.js"></script>
 <script src="data/leisdoacao.js"></script>
+<script src="data/nutexa.js"></script>
 <script>
 (function(){
 "use strict";
@@ -209,6 +213,7 @@ var B = window.BC_LIM;
 var LEI = window.BC_LEI;
 var MAT = window.BC_MAT;
 var DOA = window.BC_DOA;
+var NUT = window.BC_NUT;
 var map = L.map("map",{zoomControl:true,preferCanvas:false}).setView([-4.384,-70.02],13);
 L.control.scale({imperial:false,position:"bottomright"}).addTo(map);
 
@@ -298,6 +303,17 @@ var defs = [
   ptl:function(f,ll){var e=f.properties.tipo==="erro",r=f.properties.tipo==="reconstruido";return L.circleMarker(ll,{radius:5,color:e?"#ff2d2d":"#333",weight:2,fillColor:e?"#fff":(r?"#ffd400":"#fff"),fillOpacity:1})},
   style:function(f){var e=f.properties.tipo==="erro";return {color:e?"#ff2d2d":"#333",weight:2,fillColor:e?"#fff":(f.properties.tipo==="reconstruido"?"#ffd400":"#fff")}},
   pop:function(p){return popup(p.nome,[["Coordenada",p.coord],["Obs.",p.obs]])}},
+ {id:"nutlotes", nome:"Gleba Nutexa · lotes da planta da Prefeitura (posição aproximada)", on:true, op:1, sw:"#fbbf24", fc:NUT.lotes, semTabela:true, semArea:true,
+  style:function(){return {color:"#fbbf24",weight:1.5,fillColor:"#fbbf24",fillOpacity:1}},
+  tip:function(p){return "Lote "+p.lote_ocr+" (OCR)"},
+  pop:function(p){return popup(p.nome,[["Identificador interno",p.fid_lote],["Área na planta",fmt(p.area_ha)+" ha"],["Perímetro",fmt(p.perim_m)+" m"],["Obs.",p.obs],["Ressalva",p.ressalva]])}},
+ {id:"nutcand", nome:"Lotes candidatos por área a cada lei de doação (hipótese, não confirmado)", on:true, op:1, sw:"#16a34a", fc:NUT.candidatos, semTabela:true, semArea:true,
+  style:function(f){var n=f.properties.nivel_cod,c=n==="forte"?"#16a34a":(n==="possível"?"#eab308":"#9ca3af");return {color:c,weight:3,fillColor:c,fillOpacity:1}},
+  label:function(p){return p.lei.replace("Lei nº ","")+" · lote "+p.lote_planta_ocr},
+  pop:function(p){return popup(p.nome,[["Lei",p.lei],["Lote citado na lei",p.lote_citado_na_lei],["Área na lei",fmt(p.area_lei_ha)+" ha"],["Lote da planta (OCR)",p.lote_planta_ocr],["Identificador interno",p.fid_lote],["Área do lote",fmt(p.area_lote_ha)+" ha"],["Diferença de área",String(p.dif_area_pct).replace(".",",")+"%"],["Grau",p.nivel],["Distância ao desenho da lei",p.dist_m_desenho_lei==null?null:fmt(p.dist_m_desenho_lei)+" m"],["Obs.",p.obs],["Ressalva",p.ressalva]])}},
+ {id:"nutsob", nome:"Lei nº 1.264/2016 x lotes da planta (sobreposição)", on:true, op:1, sw:"#ef4444", fc:NUT.sobreposicao, semTabela:true, semArea:true,
+  style:function(){return {color:"#ef4444",weight:3,fillColor:"#ef4444",fillOpacity:1}},
+  pop:function(p){return popup(p.nome,[["Lote da planta (OCR)",p.lote_planta_ocr],["Identificador interno",p.fid_lote],["Área sobreposta",fmt(p.area_sobreposta_m2)+" m²"],["% do desenho da lei",String(p.pct_do_desenho_da_lei).replace(".",",")+"%"],["Obs.",p.obs],["Ressalva",p.ressalva]])}},
  {id:"mat", nome:"Matrícula 618 · área do Município (decreto)", on:true, op:1, sw:"#ff3b8d", fc:MAT.corrigida,
   style:function(){return {color:"#ff3b8d",weight:3.5,fillColor:"#ff3b8d",fillOpacity:1}},
   pop:popMat},
@@ -413,6 +429,7 @@ var GRUPOS=[["base","Base urbana · IBGE",["censo","bairros","setores","urbaniza
  ["leg","Perímetro e legislação",["perimetro","leiorig","lei","leipts","memorial"],true],
  ["mat","Área do Município · matrícula 618",["mat","materro","matpts"],true],
  ["doacoes","Leis de doação de terra · Nutexa",["doa","doaerro","doapts"],true],
+ ["nutexa","Planta da Gleba Nutexa · georreferência aproximada",["nutlotes","nutcand","nutsob"],true],
  ["fund","Fundiário e ambiental",["ti","assentamentos","rios"],true],
  ["equip","Equipamentos públicos",["predios"],true],
  ["risco","Risco geológico · SGB",["sgb_risco"],true],
@@ -466,6 +483,9 @@ var ICON={
   leipts:['#00a88c','<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'],
   doa:['#6b7280','<path d="M4 8 11 3l9 5-3 12-11-2z"/><path d="M12 9v6M9 12h6"/>'],
   doaerro:['#c26d6d','<path d="M4 8 11 3l9 5-3 12-11-2z" stroke-dasharray="4 3"/><path d="m9 9 6 6M15 9l-6 6"/>'],
+  nutlotes:['#d49a06','<path d="M3 5h8v6H3zM13 5h8v6h-8zM3 13h8v6H3zM13 13h8v6h-8z"/>'],
+  nutcand:['#16a34a','<path d="M3 5h8v6H3zM13 13h8v6h-8z"/><path d="m14 8 2 2 4-4"/>'],
+  nutsob:['#ef4444','<path d="M4 6h10v10H4zM10 10h10v10H10z"/>'],
   doapts:['#6b7280','<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'],
   mat:['#d6246c','<path d="M4 8 11 3l9 5-3 12-11-2z"/><path d="m9 12 2 2 4-4"/>'],
   materro:['#c0608a','<path d="M4 8 11 3l9 5-3 12-11-2z" stroke-dasharray="4 3"/><path d="m9 9 6 6M15 9l-6 6"/>'],
@@ -501,7 +521,7 @@ defs.forEach(function(d){
   }});
   grp.addLayer(gj);
   // opacidade inicial de preenchimento e contorno
-  var fill0=d.fill0!=null?d.fill0:{censo:.75,bairros:.15,setores:.08,urbanizadas:.55,leiorig:.08,lei:.14,mat:.12,doa:.25,doaerro:.06}[d.id]||0;
+  var fill0=d.fill0!=null?d.fill0:{censo:.75,bairros:.15,setores:.08,urbanizadas:.55,leiorig:.08,lei:.14,mat:.12,doa:.25,doaerro:.06,nutlotes:.05,nutcand:.3,nutsob:.45}[d.id]||0;
   var o=sets[d.id]={grp:grp,gj:gj,def:d,fill:fill0,line:1,fill0:fill0};
   var el=document.createElement("div"); el.className="lyr"+(d.on?"":" off");
   el.innerHTML='<div class="top"><label><input type="checkbox" '+(d.on?"checked":"")+'><span style="color:'+ICON[d.id][0]+';display:flex">'+svg(ICON[d.id][1],22)+'</span><span>'+esc(d.nome)+'</span></label>'
@@ -568,7 +588,7 @@ document.getElementById("alloff").addEventListener("click",function(){for(var k 
 document.getElementById("padrao").addEventListener("click",function(){for(var k in sets)sets[k].set(!!sets[k].def.on)});
 var nb=document.getElementById("names");
 nb.addEventListener("click",function(){var on=nb.classList.toggle("on");document.getElementById("map").classList.toggle("nonames",!on)});
-function order(){["munibge","municipio","estado","ufs","pais","assentamentos","ti_oficial","spu_ilhas","bairros","urbanizadas","censo","setores","area","car","ana_massa","spu_marginal","prodes","deter","materro","mat","doaerro","doa","memorial","leiorig","lei","perimetro","ti","spu_lmeo","rios","sgb_risco","leipts","matpts","doapts","spu_imoveis","ana_outorgas","ana_estacoes","predios"].forEach(function(id){if(!sets[id])return;var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
+function order(){["munibge","municipio","estado","ufs","pais","assentamentos","ti_oficial","spu_ilhas","bairros","urbanizadas","censo","setores","area","car","ana_massa","spu_marginal","prodes","deter","materro","mat","nutlotes","doaerro","doa","nutcand","nutsob","memorial","leiorig","lei","perimetro","ti","spu_lmeo","rios","sgb_risco","leipts","matpts","doapts","spu_imoveis","ana_outorgas","ana_estacoes","predios"].forEach(function(id){if(!sets[id])return;var g=sets[id].grp; if(map.hasLayer(g)){g.eachLayer(function(l){if(l.bringToFront)l.bringToFront()})}});}
 defs.forEach(function(d){if(d.on)sets[d.id].grp.addTo(map)}); order(); contar();
 
 // rótulos dos bairros só em zoom >= 13

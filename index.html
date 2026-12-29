@@ -118,6 +118,26 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
   header small{display:none}
   header h1{font-size:.92rem}
 }
+
+/* mapas temáticos por link (?mapa=...) e carimbo técnico A3 */
+#preset{font-weight:700;border-color:var(--river);background:var(--bg)}
+.carimbo{position:absolute;left:14px;bottom:28px;z-index:550;max-width:520px;background:var(--panel);color:var(--ink);border:1.5px solid var(--river);border-radius:10px;padding:8px 11px;box-shadow:var(--shadow);font-size:.78rem;line-height:1.35}
+.carimbo[hidden]{display:none}
+.carimbo .ctop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px}
+.carimbo .ctag{background:var(--river);color:#fff;font-weight:800;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:5px}
+.carimbo b{font-size:.86rem;display:block}
+.carimbo .csub{color:var(--soft);font-size:.74rem;margin:2px 0 6px}
+.carimbo .cbtns{display:flex;gap:6px;flex-wrap:wrap}
+.carimbo .cbtns button{padding:4px 8px;font-size:.74rem;font-weight:600}
+.print-stamp{display:none}
+@media print{
+  @page{size:A3 landscape;margin:8mm}
+  header,aside,#toggle,.mbox,.carimbo,.leaflet-control-zoom{display:none!important}
+  html,body,main,#map{height:100%!important;width:100%!important}
+  .print-stamp{display:grid!important;grid-template-columns:1.4fr 1fr .8fr;gap:12px;align-items:center;border:1.5px solid #17231f;padding:7px 12px;background:#fff;color:#17231f;font-size:10.5pt;margin-top:4px}
+  .print-stamp b{font-size:11.5pt;display:block}
+  .print-stamp small{display:block;color:#334155;font-size:8.5pt}
+}
 </style>
 </head>
 <body>
@@ -136,6 +156,7 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
     </div>
     <div class="pane" data-pane="cam">
       <div class="quick">
+        <select id="preset" aria-label="Escolher mapa temático separado"><option value="">Mapas separados: Visão completa (padrão)</option><option value="executivo">Mapa 01 · Visão Executiva Limpa (Prefeito)</option><option value="dominio">Mapa 02 · Domínio Municipal (Matrícula 618)</option><option value="perimetro">Mapa 03 · Auditoria do Perímetro Urbano</option><option value="risco">Mapa 04 · Áreas de Risco Alto (SGB) e Cheia</option><option value="censo">Mapa 05 · Vulnerabilidade e Saneamento (Censo)</option><option value="nutexa">Mapa 06 · Planta da Gleba Nutexa e Doações</option><option value="car">Mapa 07 · Conflito CAR × Área Urbana</option><option value="equipamentos">Mapa 08 · Prédios e Equipamentos Públicos</option></select>
         <select id="basemap" aria-label="Mapa de fundo">
           <option value="sat">Fundo: satélite (Esri)</option>
           <option value="gsat">Fundo: satélite (Google)</option>
@@ -160,6 +181,8 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
       <div class="note">Clique numa linha para ver no mapa; clique no título da coluna para ordenar. Calculado da geometria exibida, em SIRGAS 2000 / UTM 19S. Nos rios, o valor é o comprimento. Referência, não substitui levantamento.</div>
     </div>
     <div class="pane" data-pane="inf" hidden>
+      <h2>Links diretos por mapa temático</h2>
+      <div class="note"><a href="?mapa=executivo">01 · Visão Executiva Limpa</a> · <a href="?mapa=dominio">02 · Domínio (Matrícula 618)</a> · <a href="?mapa=perimetro">03 · Perímetro Urbano</a> · <a href="?mapa=risco">04 · Risco Alto (SGB)</a> · <a href="?mapa=censo">05 · Censo 2022</a> · <a href="?mapa=nutexa">06 · Gleba Nutexa</a> · <a href="?mapa=car">07 · CAR × Sede</a> · <a href="?mapa=equipamentos">08 · Equipamentos Públicos</a><br>Cada link abre apenas as camadas do tema com enquadramento automático e botão de impressão em prancha A3.</div>
       <h2>Baixar polígonos da Lei nº 1.124-B/2009</h2>
       <div class="note"><b>Com erro (como escrita):</b> <a href="dados_publicos/lei1124b_com_erro.kml" download>KML</a> · <a href="dados_publicos/lei1124b_com_erro.geojson" download>GeoJSON</a><br>
       <b>Corrigida (hipótese):</b> <a href="dados_publicos/lei1124b_corrigida.kml" download>KML</a> · <a href="dados_publicos/lei1124b_corrigida.geojson" download>GeoJSON</a><br>
@@ -192,7 +215,9 @@ tr.click:hover td{background:rgba(29,92,85,.12)}
   </aside>
   <button id="toggle" title="Recolher ou abrir o painel" aria-label="Recolher ou abrir o painel">‹</button>
   <div id="map"></div>
+  <div id="carimbo" class="carimbo" hidden><div class="ctop"><span class="ctag">MAPA</span><span style="font-size:.7rem;color:var(--soft)">SIRGAS 2000 · UTM 19S</span></div><b class="ctit"></b><div class="csub"></div><div class="cbtns"><button id="c-link" type="button">🔗 Copiar link</button><button id="c-print" type="button">🖨 Prancha A3 / PDF</button><button id="c-all" type="button">Ver todas as camadas</button></div></div>
 </main>
+<div id="print-stamp" class="print-stamp"></div>
 <script src="vendor/leaflet.js"></script>
 <script src="data/data.js"></script>
 <script src="data/prefeitura.js"></script>
@@ -277,7 +302,7 @@ var defs = [
   style:function(f){var d=f.properties.Densidade==="Densa";return {color:d?"#7c2d12":"#c2410c",weight:1,fillColor:d?"#b91c1c":"#fb923c",fillOpacity:1}},
   pop:function(p){return popup("Área urbanizada 2019",[["Densidade",p.Densidade],["Tipo",p.Tipo],["Comparação com 2015",p.Comparacao]])},
   legend:[["#b91c1c","Densa"],["#fb923c","Pouco densa"]]},
- {id:"area", nome:"Área urbana da sede (IBGE 2022)", on:true, op:1, sw:"transparent", fc:D.area,
+ {id:"area", nome:"Setores urbanos IBGE 2022 (estatística, não é perímetro legal)", on:true, op:1, sw:"transparent", fc:D.area,
   style:function(){return {color:"#00e5ff",weight:3,fill:false,dashArray:"8 5"}},
   pop:function(p){return popup("Área urbana da sede",[["Fonte",p.fonte]])}},
  {id:"perimetro", nome:"Perímetro urbano (Prefeitura)", on:true, op:1, sw:"#1e6bff", fc:P.perimetro,
@@ -746,6 +771,76 @@ map.on("click",function(e){
   pts.push(e.latlng);draw();
 });
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&mode)setMode(null)});
+
+// ===== MAPAS TEMÁTICOS SEPARADOS POR LINK (?mapa=...) + CARIMBO A3 =====
+var PRESETS = {
+  executivo: {cod:"MAPA 01", tit:"Visão Executiva da Sede (sem camadas de erro)", sub:"Matrícula 618 (decreto), Lei nº 1.124-B/2009 corrigida, Setores IBGE 2022, TI Tikuna e Risco SGB.", on:["mat","lei","area","bairros","ti","sgb_risco","rios"], fit:"mat"},
+  dominio:   {cod:"MAPA 02", tit:"Domínio Municipal · Matrícula 618 × União (SPU) × TI", sub:"Área do Município (1.150 ha declarados / 1.217,4 ha decreto), SPU marginal/LMEO e TI Tikuna.", on:["mat","matpts","spu_marginal","spu_lmeo","spu_imoveis","ti","rios"], fit:"mat"},
+  perimetro: {cod:"MAPA 03", tit:"Auditoria do Perímetro Urbano e Divergências", sub:"KML da Prefeitura × Memorial INCRA 1984 × Lei nº 1.124-B/2009 (corrigida e com erro de Tabatinga).", on:["perimetro","memorial","lei","leiorig","leipts","mat","ti"], fit:"lei"},
+  risco:     {cod:"MAPA 04", tit:"Áreas de Risco Alto (SGB/CPRM) e Alagamento", sub:"3 setores de risco alto (181 domicílios / 728 pessoas), linha média das enchentes (SPU) e equipamentos.", on:["sgb_risco","spu_lmeo","spu_marginal","bairros","rios","predios"], fit:"sgb_risco"},
+  censo:     {cod:"MAPA 05", tit:"Vulnerabilidade Habitacional e Saneamento (Censo 2022)", sub:"Indicadores domiciliares por setor censitário urbano, bairros IBGE 2022 e áreas de risco.", on:["censo","bairros","sgb_risco","rios"], fit:"censo"},
+  nutexa:    {cod:"MAPA 06", tit:"Planta da Gleba Nutexa (76 lotes) e Leis de Doação", sub:"Planta da Prefeitura (posição aprox. 20–30 m), 13 candidatos por área e sobreposição da Lei nº 1.264/2016.", on:["nutlotes","nutcand","nutsob","doa","doapts","mat"], fit:"nutlotes"},
+  car:       {cod:"MAPA 07", tit:"Imóveis Rurais (CAR) Sobrepostos à Área Municipal", sub:"36 imóveis do CAR na matrícula 618 (12 com ≥50% nos setores urbanos IBGE 2022). CAR não prova domínio.", on:["car","mat","area","bairros"], fit:"mat"},
+  equipamentos:{cod:"MAPA 08", tit:"Prédios e Equipamentos Públicos (78 pontos)", sub:"Rede pública por categoria, bairros IBGE, matrícula 618 e 8 equipamentos dentro da TI Tikuna.", on:["predios","bairros","mat","ti","rios"], fit:"predios"}
+};
+var ALIAS_MAPA = {"01":"executivo","1":"executivo","limpo":"executivo","prefeito":"executivo","02":"dominio","2":"dominio","618":"dominio","03":"perimetro","3":"perimetro","lei":"perimetro","04":"risco","4":"risco","05":"censo","5":"censo","habitacao":"censo","06":"nutexa","6":"nutexa","gleba":"nutexa","07":"car","7":"car","08":"equipamentos","8":"equipamentos","predios":"equipamentos"};
+var presetSel = document.getElementById("preset"), carEl = document.getElementById("carimbo"), pstEl = document.getElementById("print-stamp");
+
+function updateStamp(pr){
+  if(!pr){
+    carEl.hidden = true;
+    pstEl.innerHTML = '<div><b>Município de Benjamin Constant (AM) · Base Territorial REURB</b><small>Visão multicamada · Cálculos em SIRGAS 2000 / UTM 19S (EPSG:31979)</small></div><div><small>Fontes: Matrícula 618, IBGE 2022, INCRA, SGB, SPU, ANA, FUNAI, Prefeitura</small></div><div><small><b>Aviso:</b> Material técnico de estudo. Não usar para locação, titulação ou registro.</small></div>';
+    return;
+  }
+  carEl.hidden = false;
+  carEl.querySelector(".ctag").textContent = pr.cod;
+  carEl.querySelector(".ctit").textContent = pr.tit;
+  carEl.querySelector(".csub").textContent = pr.sub + " · Não usar para locação, titulação ou registro.";
+  pstEl.innerHTML = '<div><b>'+esc(pr.cod+' · '+pr.tit)+'</b><small>'+esc(pr.sub)+'</small></div><div><small><b>Município:</b> Benjamin Constant/AM<br><b>SRC:</b> SIRGAS 2000 / UTM 19S (EPSG:31979)</small></div><div><small><b>Data:</b> Dez/2026<br><b>Aviso:</b> Não usar para locação, titulação ou registro.</small></div>';
+}
+
+function applyPreset(key, pushUrl){
+  if(ALIAS_MAPA[key]) key = ALIAS_MAPA[key];
+  var pr = PRESETS[key];
+  if(!pr){
+    presetSel.value = "";
+    for(var k in sets) sets[k].set(!!sets[k].def.on);
+    GRUPOS.forEach(function(g){ if(gbox[g[0]]) gbox[g[0]].open = !!g[3]; });
+    updateStamp(null);
+    if(pushUrl){ try{ var u=new URL(location.href); u.searchParams.delete("mapa"); history.replaceState(null,"",u); }catch(e){} }
+    return;
+  }
+  presetSel.value = key;
+  var want = {}; pr.on.forEach(function(id){ want[id]=true; });
+  for(var k in sets) sets[k].set(!!want[k]);
+  GRUPOS.forEach(function(g){
+    var has = g[2].some(function(id){ return !!want[id]; });
+    if(gbox[g[0]]) gbox[g[0]].open = has;
+  });
+  order(); contar();
+  var fitId = pr.fit;
+  if(sets[fitId] && sets[fitId].gj && sets[fitId].gj.getBounds && sets[fitId].gj.getBounds().isValid()){
+    map.fitBounds(sets[fitId].gj.getBounds().pad(fitId==="nutlotes"||fitId==="sgb_risco"?0.22:0.08));
+  }
+  updateStamp(pr);
+  if(pushUrl){ try{ var u=new URL(location.href); u.searchParams.set("mapa",key); history.replaceState(null,"",u); }catch(e){} }
+}
+
+presetSel.addEventListener("change",function(){ applyPreset(presetSel.value, true); });
+document.getElementById("c-all").addEventListener("click",function(){ applyPreset("", true); });
+document.getElementById("c-print").addEventListener("click",function(){ window.print(); });
+document.getElementById("c-link").addEventListener("click",function(e){
+  var b = e.currentTarget, url = location.href;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(url).then(function(){ b.textContent="✓ Link copiado"; setTimeout(function(){ b.textContent="🔗 Copiar link"; },1600); });
+  } else { prompt("Copie o link direto deste mapa:", url); }
+});
+updateStamp(null);
+try{
+  var qMapa = new URLSearchParams(location.search).get("mapa") || (location.hash.indexOf("mapa=")>0 ? location.hash.split("mapa=")[1] : "");
+  if(qMapa) setTimeout(function(){ applyPreset(qMapa.toLowerCase(), false); }, 60);
+}catch(e){}
+
 })();
 </script>
 </body>
